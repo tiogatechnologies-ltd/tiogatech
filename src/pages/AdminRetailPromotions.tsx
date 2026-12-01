@@ -3,7 +3,10 @@ import PowerUpAdminCard from "@/components/admin/PowerUpAdminCard";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { HERO_IMAGE_SCALE_MAX, HERO_IMAGE_SCALE_MIN, heroImageScale } from "@/components/retail/RetailHeroCarousel";
 import {
+  ZoomIn,
+  ZoomOut,
   Save,
   Plus,
   Trash2,
@@ -59,6 +62,8 @@ interface HeroSlide {
   discount_pct: number | null;
   price_ngn: number | null;
   image_url: string;
+  /** Zoom for the product image on the storefront hero, in percent (100 = normal). */
+  image_scale?: number;
   cta_text: string;
   cta_link: string;
   secondary_cta_text: string;
@@ -2149,18 +2154,75 @@ const AdminRetailPromotions = () => {
                     )}
                   </div>
 
-                  <div className="grid sm:grid-cols-3 gap-3 items-center">
-                    {/* Thumbnail Preview */}
-                    <div className="relative rounded-xl border border-border overflow-hidden bg-midnight h-28 flex items-center justify-center group/img">
-                      {slide.image_url ? (
-                        <img
-                          src={slide.image_url}
-                          alt={slide.headline || "Slide preview"}
-                          className="w-full h-full object-contain p-1.5"
-                        />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">No image set</span>
-                      )}
+                  <div className="grid sm:grid-cols-3 gap-3 items-start">
+                    {/* Thumbnail Preview + image zoom */}
+                    <div className="space-y-2">
+                      <div className="relative rounded-xl border border-border overflow-hidden bg-midnight h-32 flex items-center justify-center group/img">
+                        {slide.image_url ? (
+                          <img
+                            src={slide.image_url}
+                            alt={slide.headline || "Slide preview"}
+                            style={{ transform: `scale(${heroImageScale(slide)})` }}
+                            className="w-full h-full object-contain p-1.5 transition-transform duration-200"
+                          />
+                        ) : (
+                          <span className="text-xs text-muted-foreground">No image set</span>
+                        )}
+                      </div>
+                      {(() => {
+                        const pct = Math.round(heroImageScale(slide) * 100);
+                        const setPct = (v: number) =>
+                          updateSlide(slide.id, {
+                            image_scale: Math.min(HERO_IMAGE_SCALE_MAX, Math.max(HERO_IMAGE_SCALE_MIN, Math.round(v))),
+                          });
+                        return (
+                          <div data-testid={`hero-image-zoom-${slide.id}`}>
+                            <div className="flex items-center justify-between">
+                              <label className={labelClass} htmlFor={`zoom-${slide.id}`}>Image zoom</label>
+                              <span className="text-[11px] font-semibold tabular-nums text-foreground">{pct}%</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPct(pct - 10)}
+                                disabled={pct <= HERO_IMAGE_SCALE_MIN}
+                                aria-label="Make image smaller"
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-card text-foreground hover:border-primary disabled:opacity-40"
+                              >
+                                <ZoomOut size={13} />
+                              </button>
+                              <input
+                                id={`zoom-${slide.id}`}
+                                type="range"
+                                min={HERO_IMAGE_SCALE_MIN}
+                                max={HERO_IMAGE_SCALE_MAX}
+                                step={5}
+                                value={pct}
+                                onChange={(e) => setPct(Number(e.target.value))}
+                                className="h-1.5 flex-1 cursor-pointer accent-primary"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setPct(pct + 10)}
+                                disabled={pct >= HERO_IMAGE_SCALE_MAX}
+                                aria-label="Make image bigger"
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-card text-foreground hover:border-primary disabled:opacity-40"
+                              >
+                                <ZoomIn size={13} />
+                              </button>
+                              {pct !== 100 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPct(100)}
+                                  className="text-[10px] font-semibold text-primary hover:underline"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Image URL input & alternative background presets */}

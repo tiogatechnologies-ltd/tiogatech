@@ -23,6 +23,23 @@ export interface HeroSlideContent {
   secondary_cta_link?: string;
   price_ngn?: number;
   promo_price_ngn?: number;
+  /** Admin zoom for the slide's product image, in percent (100 = normal). */
+  image_scale?: number;
+}
+
+export const HERO_IMAGE_SCALE_MIN = 50;
+export const HERO_IMAGE_SCALE_MAX = 200;
+
+/** The slide's image zoom as a CSS scale factor, clamped to 50%-200%. */
+export function heroImageScale(slide: Pick<HeroSlideContent, "image_scale">): number {
+  const pct = Number(slide.image_scale);
+  if (!Number.isFinite(pct) || pct <= 0) return 1;
+  return Math.min(HERO_IMAGE_SCALE_MAX, Math.max(HERO_IMAGE_SCALE_MIN, pct)) / 100;
+}
+
+/** "EcoFlow EcoFlow RIVER 3" -> "EcoFlow RIVER 3" (catalogue names sometimes repeat the brand). */
+export function dedupeLeadingWord(text: string): string {
+  return (text || "").replace(/^(\S+)\s+\1(?=\s|$)/i, "$1");
 }
 
 export const FEATURED_SRNE_20KW_SLIDE: HeroSlideContent = {
@@ -237,7 +254,7 @@ interface RetailHeroCarouselProps {
 export function priceHeroSlide(slide: HeroSlideContent): HeroSlideContent {
   const cleanSlide: HeroSlideContent = {
     ...slide,
-    headline: (slide.headline || "").replace(/\s*\u2014\s*/g, " · "),
+    headline: dedupeLeadingWord(slide.headline || "").replace(/\s*\u2014\s*/g, " · "),
     subheadline: (slide.subheadline || "").replace(/\s*\u2014\s*/g, " - "),
     badge: (slide.badge || "").replace(/\s*\u2014\s*/g, " · "),
     highlight_text: (slide.highlight_text || "").replace(/\s*\u2014\s*/g, " · "),
@@ -297,11 +314,10 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
     // If no configured slides in database, start with the full default list
     const base = configuredSlides.length > 0 ? [...configuredSlides] : [...DEFAULT_HERO_SLIDES];
 
-    // Filter out EcoFlow slides from the hero carousel
+    // Keep the old built-in EcoFlow promo banners out of the hero, but always
+    // show EcoFlow (or any) slides an admin adds in Retail Promotions.
     const ecoflowIds = new Set(FEATURED_ECOFLOW_SLIDES.map((s) => s.id));
-    const withoutEcoflow = base.filter(
-      (s) => !ecoflowIds.has(s.id) && !s.id?.startsWith("ecoflow-") && !/ecoflow/i.test(s.headline || "")
-    );
+    const withoutEcoflow = base.filter((s) => !ecoflowIds.has(s.id));
 
     // Include Black Friday flagship banners + combined SRNE Black Friday panoramic carousel when active
     const bfSlidesPool = [...FEATURED_BLACK_FRIDAY_SLIDES, FEATURED_SRNE_BF_CAROUSEL_SLIDE];
@@ -669,7 +685,8 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                       alt={slide.headline}
                       loading="eager"
                       decoding="async"
-                      className="max-w-full max-h-full object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.6)]"
+                      style={{ transform: `scale(${heroImageScale(slide)})` }}
+                      className="max-w-full max-h-full object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.6)] transition-transform duration-300"
                     />
                   </div>
                 ) : (
@@ -680,7 +697,8 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                       alt={slide.headline}
                       loading="eager"
                       decoding="async"
-                      className="max-h-full max-w-full object-contain drop-shadow-[0_22px_36px_rgba(0,0,0,0.75)]"
+                      style={{ transform: `scale(${heroImageScale(slide)})` }}
+                      className="max-h-full max-w-full object-contain drop-shadow-[0_22px_36px_rgba(0,0,0,0.75)] transition-transform duration-300"
                     />
                   </div>
                 )}

@@ -8,7 +8,26 @@ import {
   FEATURED_ECOFLOW_SLIDES,
   FEATURED_SRNE_20KW_SLIDE,
   priceHeroSlide,
+  heroImageScale,
+  dedupeLeadingWord,
 } from "@/components/retail/RetailHeroCarousel";
+
+describe("Hero slide image zoom and headline cleanup", () => {
+  it("turns the admin zoom percent into a clamped scale factor", () => {
+    expect(heroImageScale({})).toBe(1);
+    expect(heroImageScale({ image_scale: 150 })).toBe(1.5);
+    expect(heroImageScale({ image_scale: 20 })).toBe(0.5);
+    expect(heroImageScale({ image_scale: 900 })).toBe(2);
+    expect(heroImageScale({ image_scale: Number.NaN })).toBe(1);
+  });
+
+  it("removes a repeated brand at the start of a headline only", () => {
+    expect(dedupeLeadingWord("EcoFlow EcoFlow RIVER 3 Max Plus")).toBe("EcoFlow RIVER 3 Max Plus");
+    expect(dedupeLeadingWord("ecoflow EcoFlow DELTA")).toBe("ecoflow DELTA");
+    expect(dedupeLeadingWord("SRNE 20KW Inverter")).toBe("SRNE 20KW Inverter");
+    expect(priceHeroSlide({ ...FEATURED_SRNE_20KW_SLIDE, id: "x", headline: "Deye Deye 5kW" }).headline).toBe("Deye 5kW");
+  });
+});
 import { isBlackFridayProduct, resolveCompareAt, savingsPct } from "@/lib/promoDisplay";
 import { DEFAULT_FLASH_DEAL, getNextFridayMidnight } from "@/components/retail/FlashDealsBar";
 import { SETTING_DEFAULTS } from "@/hooks/useSiteSetting";
