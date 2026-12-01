@@ -22,6 +22,7 @@ export type ConversionEvent =
   | "contact_submitted"
   | "cart_add"
   | "sticky_add"
+  | "powerup_spin"
   | "cart_open"
   | "cart_checkout_whatsapp"
   | "cart_checkout_lead"

@@ -18,6 +18,7 @@ import SmoothScroll from "@/components/SmoothScroll";
 import RouteFade from "@/components/RouteFade";
 import LeadFormHost from "@/components/LeadFormHost";
 import { CartProvider } from "@/contexts/CartContext";
+import { isShopRoute } from "@/lib/shopRoutes";
 import PreloadCritical from "@/components/PreloadCritical";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import DeferredMount from "@/components/DeferredMount";
@@ -32,7 +33,13 @@ const CartDrawer = lazy(() => import("@/components/CartDrawer"));
 const ProductCompareTray = lazy(() => import("@/components/retail/ProductCompareTray"));
 const StillDecidingBar = lazy(() => import("@/components/retail/StillDecidingBar"));
 const SocialProofToast = lazy(() => import("@/components/retail/SocialProofToast"));
-const TelegramWidget = lazy(() => import("@/components/TelegramWidget"));
+const PowerUpGame = lazy(() => import("@/components/retail/game/PowerUpGame"));
+
+/** Power Up Rewards loads only on shop routes, so other pages never download it. */
+const ShopPowerUp = () => {
+  const { pathname } = useLocation();
+  return isShopRoute(pathname) ? <PowerUpGame /> : null;
+};
 const EnergyCalculatorDialog = lazy(() => import("@/components/EnergyCalculatorDialog"));
 const WaitlistDialog = lazy(() => import("@/components/WaitlistDialog"));
 const FeatureHighlightPopup = lazy(() => import("@/components/FeatureHighlightPopup"));
@@ -352,8 +359,8 @@ const App = () => (
                 <ProductCompareTray />
                 <StillDecidingBar />
                 <SocialProofToast />
+                <ShopPowerUp />
                 <DeferredMount delay={2500}>
-                  <TelegramWidget />
                   <AiChatWidget />
                 </DeferredMount>
               </Suspense>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchFreshSingle } from "@/lib/freshContent";
+import { DEFAULT_GAMIFICATION, type GamificationSettings } from "@/lib/powerUp";
 
 /**
  * Generic reader for a single `site_settings` group (one jsonb row per key).
@@ -176,6 +177,8 @@ export const SETTING_DEFAULTS = {
   discounts: {
     show_code_field: true,
   } as DiscountSettings,
+  /** Power Up Rewards (retail spin & win). Read by PowerUpGame, Checkout and the admin toggles. */
+  gamification: DEFAULT_GAMIFICATION as GamificationSettings,
   affiliate: {
     default_commission_percent: 10,
     min_payout_ngn: 10000,

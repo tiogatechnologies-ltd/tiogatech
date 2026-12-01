@@ -1,6 +1,6 @@
 import { attributionForOrder } from "@/lib/attribution";
 import { formatRetailPrice } from "@/lib/retailPricing";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +17,8 @@ import { calcPlan, formatNGN as formatPlanNGN, DEFAULT_FINANCE_CONFIG, normalize
 import { useSiteContact, whatsappDigits } from "@/hooks/useSiteContact";
 import { isValidNigerianPhone, toNigerianE164 } from "@/lib/customerWhatsapp";
 import { useSiteSetting, parseServiceAreas } from "@/hooks/useSiteSetting";
+import { usePowerUpState, updatePowerUpState } from "@/hooks/usePowerUp";
+import { bestDiscountReward, isRewardActive, prizeForCode, rewardAmountOff, unlockedGifts } from "@/lib/powerUp";
 
 const NG_STATES = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT - Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"];
 
@@ -38,6 +40,8 @@ const Checkout = () => {
   const { settings: paymentSettings } = useSiteSetting("payment");
   const { settings: features } = useSiteSetting("features");
   const { settings: discountSettings } = useSiteSetting("discounts");
+  const { settings: game } = useSiteSetting("gamification");
+  const [powerUp] = usePowerUpState();
   const navigate = useNavigate();
   const { items, count, clear } = useCart();
   const { user, profile, loading: authLoading } = useAuth();
@@ -143,10 +147,26 @@ const Checkout = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
 
-  const applyDiscount = async () => {
-    const code = discountCode.trim().toUpperCase();
+  // Power Up Rewards: gifts the cart qualifies for are noted on the order.
+  const powerUpGifts = useMemo(() => unlockedGifts(powerUp.rewards, subtotal), [powerUp.rewards, subtotal]);
+
+  // `codeOverride` is used by the Power Up auto-apply; the Apply button passes a click event.
+  const applyDiscount = async (codeOverride?: unknown) => {
+    const fromWallet = typeof codeOverride === "string";
+    const code = (fromWallet ? (codeOverride as string) : discountCode).trim().toUpperCase();
     if (!code) { toast.error("Enter a discount code"); return; }
     if (subtotal <= 0) { toast.error("Add something to your cart first"); return; }
+
+    // Power Wheel codes only work for a visitor who actually won them.
+    const gamePrize = prizeForCode(game.prizes, code);
+    const wonReward = gamePrize
+      ? powerUp.rewards.find((r) => r.code === code && isRewardActive(r)) ?? null
+      : null;
+    if (gamePrize && !wonReward) {
+      toast.error("That code is a Spin & Win prize", { description: "Spin the wheel in our Retail Store to win it." });
+      return;
+    }
+
     setApplyingCode(true);
     try {
       const { data, error } = await supabase.functions.invoke("validate-discount", {
@@ -155,12 +175,22 @@ const Checkout = () => {
       if (error) throw error;
       if (!data?.valid) {
         setDiscount(null);
-        toast.error(data?.reason || "That code is not valid");
+        toast.error(fromWallet ? "Your Spin & Win reward couldn't be applied" : data?.reason || "That code is not valid", {
+          description: fromWallet ? data?.reason : undefined,
+        });
         return;
       }
-      setDiscount({ code: data.code, amount_off: Number(data.amount_off) || 0, description: data.description });
-      toast.success(`Code ${data.code} applied`, {
-        description: `You save ${formNGN(Number(data.amount_off) || 0)}.`,
+      // v1: the percent cap (e.g. "up to ₦30,000 off") is enforced here; see
+      // docs/plans/2026-12-01-retail-gamification.md for the server-side follow-up.
+      const serverOff = Number(data.amount_off) || 0;
+      const amountOff = wonReward ? Math.min(serverOff, rewardAmountOff(wonReward, subtotal)) : serverOff;
+      setDiscount({
+        code: data.code,
+        amount_off: amountOff,
+        description: wonReward ? `Spin & Win reward: ${wonReward.label}` : data.description,
+      });
+      toast.success(wonReward ? `Spin & Win reward applied: ${wonReward.label}` : `Code ${data.code} applied`, {
+        description: `You save ${formNGN(amountOff)}.`,
       });
     } catch (e: any) {
       setDiscount(null);
@@ -168,6 +198,33 @@ const Checkout = () => {
     } finally {
       setApplyingCode(false);
     }
+  };
+
+  // Apply the visitor's most valuable Power Up reward automatically, and again
+  // whenever the cart total changes (the reset effect above clears the old one).
+  const lastAutoApply = useRef("");
+  const bestReward = useMemo(() => bestDiscountReward(powerUp.rewards, subtotal), [powerUp.rewards, subtotal]);
+  useEffect(() => {
+    if (!bestReward || discount || applyingCode || subtotal <= 0) return;
+    const typed = discountCode.trim().toUpperCase();
+    if (typed && !prizeForCode(game.prizes, typed)) return; // don't override a code the customer typed
+    const key = `${subtotal}:${bestReward.code}`;
+    if (lastAutoApply.current === key) return;
+    lastAutoApply.current = key;
+    setDiscountCode(bestReward.code);
+    void applyDiscount(bestReward.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bestReward, discount, applyingCode, subtotal]);
+
+  /** Removes the rewards this order used from the visitor's Power Up wallet. */
+  const consumePowerUpRewards = () => {
+    const usedCode = discount?.code?.toUpperCase() ?? "";
+    const giftIds = new Set(powerUpGifts.map((g) => g.id));
+    if (!usedCode && giftIds.size === 0) return;
+    updatePowerUpState((s) => ({
+      ...s,
+      rewards: s.rewards.filter((r) => !(usedCode && r.code === usedCode) && !giftIds.has(r.id)),
+    }));
   };
 
   // Paystack's hosted page bundles card, bank transfer and USSD into one
@@ -305,7 +362,10 @@ const Checkout = () => {
       phone: toNigerianE164(form.phone),
       email: form.email?.trim() || null,
       location: `${effectiveAddress}, ${effectiveCity}, ${form.state}`.trim(),
-      notes: form.apartment ? `Apt/Suite: ${form.apartment}` : null,
+      notes: [
+        form.apartment ? `Apt/Suite: ${form.apartment}` : "",
+        ...powerUpGifts.map((g) => `Spin & Win reward: ${g.label} (${g.gift_description || "free gift"}) - please pack with this order`),
+      ].filter(Boolean).join("\n") || null,
       items_summary: itemsSummary,
       item_count: itemCount,
       source: "cart_checkout",
@@ -336,6 +396,7 @@ const Checkout = () => {
       console.error("Order creation failed:", orderError);
       return;
     }
+    consumePowerUpRewards();
 
     // Insert individual line items into order_items
     if (insertedOrder?.id) {
@@ -503,7 +564,7 @@ const Checkout = () => {
       </button>
       {summaryOpen && (
         <div className="lg:hidden border-b border-border bg-muted/30 p-4">
-          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} />
+          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} />
         </div>
       )}
 
@@ -685,14 +746,14 @@ const Checkout = () => {
 
         {/* Right: summary */}
         <aside className="hidden lg:block bg-muted/30 border-l border-border p-8">
-          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} />
+          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} />
         </aside>
       </div>
     </div>
   );
 };
 
-const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDiscountCode, discount, discountAmount, applyingCode, onApplyDiscount, showCodeField }: any) => (
+const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDiscountCode, discount, discountAmount, applyingCode, onApplyDiscount, showCodeField, gifts }: any) => (
   <div className="space-y-4">
     <ul className="space-y-3">
       {items.map((i: any) => (
@@ -744,6 +805,9 @@ const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDi
       {discountAmount > 0 && (
         <div className="flex justify-between"><span className="text-muted-foreground">Discount ({discount?.code})</span><span className="font-semibold text-primary">-{formNGN(discountAmount)}</span></div>
       )}
+      {(gifts ?? []).map((g: { id: string; label: string }) => (
+        <div key={g.id} className="flex justify-between"><span className="text-muted-foreground">Spin & Win gift: {g.label}</span><span className="font-semibold text-primary">FREE</span></div>
+      ))}
       <div className="flex justify-between"><span className="text-muted-foreground">Delivery</span><span className="font-semibold text-foreground">{shippingFee === 0 ? "FREE" : formNGN(shippingFee)}</span></div>
       <div className="flex justify-between pt-2 border-t border-border"><span className="font-display font-bold text-base text-foreground">Total</span><span className="font-display font-bold text-xl text-foreground">{formNGN(total)}</span></div>
     </div>

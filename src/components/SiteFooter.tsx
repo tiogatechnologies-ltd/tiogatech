@@ -5,7 +5,7 @@ import tiogaLogoLight from "@/assets/tioga-logo-light.png";
 import { toast } from "@/components/ui/sonner";
 import SocialLinks from "@/components/SocialLinks";
 import { supabase } from "@/integrations/supabase/client";
-import { TELEGRAM_COMMUNITY_URL } from "@/components/TelegramWidget";
+import { TELEGRAM_COMMUNITY_URL } from "@/lib/telegram";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
 import { footerLinks } from "@/lib/footerLinks";

@@ -14,6 +14,9 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useSiteContact, whatsappDigits } from "@/hooks/useSiteContact";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
+import { usePowerUpState } from "@/hooks/usePowerUp";
+import { isRewardActive } from "@/lib/powerUp";
+import { ChargeMeter } from "@/components/retail/game/PowerUpParts";
 
 const leadSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
@@ -28,6 +31,11 @@ const CartDrawer = () => {
   const flexiblePaymentEnabled = features?.flexible_payment_enabled !== false;
   const { user } = useAuth();
   const { items, open, setOpen, remove, updateQty, clear, count } = useCart();
+  // Power Up Rewards: show how close the cart is to unlocking what the visitor won.
+  const { settings: shippingSettings } = useSiteSetting("shipping");
+  const [powerUp] = usePowerUpState();
+  const powerUpRewards = powerUp.rewards.filter((r) => isRewardActive(r));
+  const cartSubtotal = items.reduce((s, i) => s + (i.numericPrice || 0) * i.quantity, 0);
   const [step, setStep] = useState<"cart" | "checkout">("cart");
   const [mode, setMode] = useState<"whatsapp" | "lead">("whatsapp");
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", location: "" });
@@ -196,6 +204,13 @@ const CartDrawer = () => {
               ))}
             </div>
             <div className="border-t border-border p-4 space-y-2">
+              {powerUpRewards.length > 0 && (
+                <ChargeMeter
+                  subtotal={cartSubtotal}
+                  rewards={powerUpRewards}
+                  freeDeliveryThreshold={Number(shippingSettings.free_shipping_threshold_ngn) || 0}
+                />
+              )}
               {flexiblePaymentEnabled && (
                 <Link
                   to="/finance"

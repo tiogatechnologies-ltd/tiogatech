@@ -10,7 +10,7 @@ import { trackConversion } from "@/lib/tracking";
 import { toast } from "@/hooks/use-toast";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import SocialLinks from "@/components/SocialLinks";
-import { TELEGRAM_COMMUNITY_URL } from "@/components/TelegramWidget";
+import { TELEGRAM_COMMUNITY_URL } from "@/lib/telegram";
 import { breadcrumbJsonLd, contactPageJsonLd } from "@/lib/seoSchema";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 

@@ -47,6 +47,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useSiteSetting, invalidateSettingsCache } from "@/hooks/useSiteSetting";
+import { ensurePrizeCodes } from "@/lib/powerUpAdmin";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Clock, Eye, EyeOff, Settings } from "lucide-react";
@@ -200,6 +201,7 @@ export const Retail = () => {
   const { count: wishlistCount } = useWishlist();
   const { settings: promos } = useSiteSetting("promotions");
   const { settings: features } = useSiteSetting("features");
+  const { settings: gamification } = useSiteSetting("gamification");
   const { content: flashDealContent } = useLandingContent("flash_deal");
   const { isAdmin } = useAuth();
   const flashEndsAt = resolveCampaignEndsAt((flashDealContent as any)?.ends_at);
@@ -239,6 +241,33 @@ export const Retail = () => {
     }
     invalidateSettingsCache();
     toast.success("Storefront visibility updated");
+  };
+
+  // Spin & Win master switch. Stored in site_settings, so it affects every
+  // visitor. Turning it on first creates any missing prize codes so wins can be redeemed.
+  const toggleGamification = async () => {
+    setSavingAdminToggle(true);
+    const nextEnabled = !gamification?.enabled;
+    if (nextEnabled) {
+      const { created, error: codeError } = await ensurePrizeCodes(gamification.prizes);
+      if (codeError) {
+        setSavingAdminToggle(false);
+        toast.error("Could not create the Spin & Win prize codes", { description: codeError });
+        return;
+      }
+      if (created.length) toast.success(`Created prize codes: ${created.join(", ")}`);
+    }
+    const { error } = await supabase.from("site_settings").upsert(
+      { key: "gamification", value: { ...gamification, enabled: nextEnabled } as any, updated_at: new Date().toISOString() },
+      { onConflict: "key" }
+    );
+    setSavingAdminToggle(false);
+    if (error) {
+      toast.error("Failed to update Spin & Win", { description: error.message });
+      return;
+    }
+    invalidateSettingsCache();
+    toast.success(nextEnabled ? "Spin & Win is on" : "Spin & Win is off");
   };
 
   const toggleEasyFlex = async () => {
@@ -503,6 +532,21 @@ export const Retail = () => {
                       <span>{item.label}</span>
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    data-testid="admin-toggle-gamification"
+                    disabled={savingAdminToggle}
+                    onClick={toggleGamification}
+                    title="Spin & Win: prize wheel, rewards wallet and cart progress meter"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                      gamification?.enabled
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                        : "bg-muted/60 border-border text-muted-foreground"
+                    }`}
+                  >
+                    {gamification?.enabled ? <Eye size={12} /> : <EyeOff size={12} />}
+                    <span>Spin &amp; Win</span>
+                  </button>
                   <button
                     type="button"
                     data-testid="admin-toggle-easy-flex"

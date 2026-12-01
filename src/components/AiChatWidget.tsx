@@ -7,6 +7,7 @@ import ReactMarkdown from "react-markdown";
 import { useAuth } from "@/contexts/AuthContext";
 import AuthGatePrompt from "@/components/AuthGatePrompt";
 import { trackConversion } from "@/lib/tracking";
+import { TELEGRAM_COMMUNITY_URL } from "@/lib/telegram";
 
 const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 const STORAGE_KEY = "tioga_ai_chat_v2";
@@ -138,6 +139,24 @@ const AiChatWidget = () => {
             >
               <PhoneCall size={13} />
               <span>Chat on WhatsApp</span>
+            </a>
+          </div>
+
+          {/* Telegram community (replaces the old timed Telegram popup) */}
+          <div className="px-4 py-2.5 bg-sky-500/10 border-b border-sky-500/20 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-foreground">
+              Tips, deals and answers from our community
+            </span>
+            <a
+              href={TELEGRAM_COMMUNITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="volt-telegram-btn"
+              onClick={() => trackConversion("cta_click", { surface: "volt_telegram" })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#229ED9] hover:bg-[#1c8cc2] text-white text-xs font-bold shadow-sm transition-all shrink-0"
+            >
+              <Send size={13} />
+              <span>Join on Telegram</span>
             </a>
           </div>
 

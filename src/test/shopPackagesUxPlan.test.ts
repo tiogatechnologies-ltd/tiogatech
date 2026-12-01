@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import path from "path";
 import { isShopRoute, isProductDetailRoute } from "@/lib/shopRoutes";
@@ -174,12 +174,19 @@ describe("Shop & Packages UX Plan (WS1–WS7 + Foundations)", () => {
   });
 
   describe("WS7 - Pending Viewed-but-Uncarted Product Store", () => {
+    const baseNow = Date.parse("2026-11-23T12:00:00Z");
     beforeEach(() => {
+      // The store's helpers check expiry against the real clock, so pin it to the
+      // test's dates (this test started failing on its own once 23 Nov + 7 days passed).
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(baseNow + 12_000);
       clearPendingProducts();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     it("dedupes, caps at 3 newest, updates qty, expires after 7 days, and removes on cart sync", () => {
-      const baseNow = Date.parse("2026-11-23T12:00:00Z");
       for (let i = 1; i <= 4; i++) {
         recordPendingProduct({
           id: `product:p${i}`,

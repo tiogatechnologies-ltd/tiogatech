@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import PowerUpAdminCard from "@/components/admin/PowerUpAdminCard";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -977,6 +978,9 @@ const AdminRetailPromotions = () => {
             Show or hide the Hero Banner, Flash Deals countdown bar, promotional cards, Black Friday badges, and category sections at any time, or manage individual hero slides and discounts below.
           </p>
         </div>
+
+        {/* SPIN & WIN (Power Up Rewards) */}
+        <PowerUpAdminCard />
 
         {/* MASTER SECTION VISIBILITY & PROMO SWITCHBOARD */}
         <section
