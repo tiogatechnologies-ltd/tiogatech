@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import HeroSnowfall from "@/components/HeroSnowfall";
 
 interface PageHeroProps {
   eyebrow?: string;
@@ -25,7 +26,10 @@ const PageHero = ({ eyebrow, title, subtitle, children, backgroundImage, backgro
     {/* Background photo legibility overlay */}
     <div className="absolute inset-0 bg-secondary/70" />
 
-    <div className="relative section-container py-12 sm:py-24 lg:py-32 text-center">
+    {/* Cold Christmas Snow confined to the Hero section, piling softly along its base */}
+    <HeroSnowfall maxPileHeight={24} flakeCount={38} zIndexClass="z-[15]" />
+
+    <div className="relative z-20 section-container py-12 sm:py-24 lg:py-32 text-center">
       {eyebrow && (
         <p className="text-[11px] sm:text-xs font-semibold text-accent uppercase tracking-[0.25em] mb-3 sm:mb-4 animate-fade-up">
           {eyebrow}

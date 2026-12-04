@@ -4,6 +4,7 @@ import { openEnergyCalculator } from "@/components/EnergyCalculatorDialog";
 import heroSmartHome from "@/assets/hero-smart-home.jpg";
 import { trackConversion } from "@/lib/tracking";
 import LetterStagger from "@/components/LetterStagger";
+import HeroSnowfall from "@/components/HeroSnowfall";
 
 interface HeroProps {
   onApply: () => void;
@@ -64,8 +65,11 @@ const Hero = ({ onApply }: HeroProps) => {
         <div className="absolute inset-0 bg-secondary/45" />
       </div>
 
+      {/* Cold Christmas Snow confined to Home Hero, piling softly along the bottom edge */}
+      <HeroSnowfall maxPileHeight={26} flakeCount={42} zIndexClass="z-[15]" />
+
       {/* Main content */}
-      <div className="relative z-10 section-container w-full pt-24 pb-24 sm:pt-28 sm:pb-20">
+      <div className="relative z-20 section-container w-full pt-24 pb-24 sm:pt-28 sm:pb-20">
         <div className="grid lg:grid-cols-12 gap-10 items-center">
           {/* Left - copy */}
           <div className="lg:col-span-7 space-y-5 sm:space-y-7">

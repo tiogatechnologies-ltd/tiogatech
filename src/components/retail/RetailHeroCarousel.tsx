@@ -7,6 +7,7 @@ import { useSiteSetting } from "@/hooks/useSiteSetting";
 import { formatRetailPrice, masterPriceFor } from "@/lib/retailPricing";
 import { resolveProductImage, handleProductImageError } from "@/lib/productImages";
 import { resolveCampaignEndsAt, useSharedCountdown } from "@/lib/countdownTicker";
+import HeroSnowfall from "@/components/HeroSnowfall";
 import { flashSalePrice, flashSaleRange, isFlashSaleLive } from "@/lib/promoDisplay";
 
 /** Id of the built-in Flash Sale hero slide (shown only while a flash sale is live). */
@@ -453,6 +454,9 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
         }}
       />
 
+      {/* Cold Christmas Snow confined to Hero Card, piling softly along the bottom base */}
+      <HeroSnowfall maxPileHeight={20} flakeCount={42} zIndexClass="z-[15]" />
+
       {/* Slide Content Grid: Left Text + Countdown + CTA | Right Floating Hardware Collage */}
       <div className="relative z-10 w-full px-5 py-6 sm:px-8 sm:py-8 md:px-11 md:py-9 pb-14 sm:pb-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
@@ -774,10 +778,10 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
         </div>
       </div>
 
-      {/* Bottom-left Slide Indicators + Bottom-right Prev/Next Controls */}
+      {/* Bottom-left Slide Indicators + Bottom-right Prev/Next Controls (above snowbank) */}
       {slides.length > 1 && (
         <>
-          <div className="absolute bottom-3.5 left-5 sm:left-8 md:left-11 z-20 flex items-center gap-1.5">
+          <div className="absolute bottom-6 left-5 sm:left-8 md:left-11 z-20 flex items-center gap-1.5">
             {slides.map((s, idx) => (
               <button
                 key={s.id}
@@ -797,7 +801,7 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
             ))}
           </div>
 
-          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex items-center gap-1.5">
+          <div className="absolute bottom-6 right-3 sm:right-5 z-20 flex items-center gap-1.5">
             <button
               onClick={prevSlide}
               aria-label="Previous Slide"
