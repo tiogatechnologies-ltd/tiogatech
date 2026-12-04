@@ -216,7 +216,7 @@ const Packages = () => {
         backgroundAlt="Tioga Technologies curated product bundles"
       >
         {showFlashInHero && (
-          <div data-testid="packages-hero-flash-sale" className="mb-4 flex flex-col items-center gap-2">
+          <div data-testid="packages-hero-flash-sale" className="w-full basis-full mb-2 sm:mb-3 flex flex-col items-center gap-2">
             <div className="flex flex-wrap items-center justify-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow">
                 <Zap size={12} className="fill-current" /> Flash Sale
