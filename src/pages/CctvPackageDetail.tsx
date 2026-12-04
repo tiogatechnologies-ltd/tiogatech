@@ -14,7 +14,7 @@ import { trackConversion } from "@/lib/tracking";
 import { useCctvPackages, type CctvPackage } from "@/hooks/useCctvPackages";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 import { breadcrumbJsonLd, SITE_URL } from "@/lib/seoSchema";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
 import { toast } from "sonner";
@@ -119,10 +119,12 @@ export const CctvPackageDetail = () => {
     );
   }
 
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(pkg.price, promos, pkg.id);
   const compareAt = resolveCompareAt(pkg.price, (pkg as any).compare_at_price, promos, pkg.id);
-  const pct = savingsPct(pkg.price, compareAt);
-  const wasPrice = calcWasPrice(pkg.price, compareAt);
-  const savedAmount = calcSavedAmount(pkg.price, compareAt);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
   const isStandalone = pkg.channels === 0;
 
   const highlights = isStandalone
@@ -243,7 +245,7 @@ export const CctvPackageDetail = () => {
                 <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Supplied &amp; Installed Price</p>
                 <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="font-display text-3xl font-bold text-foreground">
-                    {pkg.price != null ? <AnimatedCounter target={pkg.price} prefix="₦" /> : "Price on request"}
+                    {pkg.price != null ? <AnimatedCounter target={salePrice ?? pkg.price} prefix="₦" /> : "Price on request"}
                   </span>
                   {wasPrice && savedAmount && (
                     <>
@@ -282,7 +284,7 @@ export const CctvPackageDetail = () => {
                     itemType="package"
                     itemId={pkg.id}
                     itemImage={pkg.image}
-                    price={pkg.price}
+                    price={salePrice ?? pkg.price}
                   />
                 )}
                 <button

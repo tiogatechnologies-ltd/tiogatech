@@ -2,7 +2,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { z } from "npm:zod@3.23.8";
 import { CATALOG_PRICES, CATALOG_QUOTE_ONLY_NAMES } from "../_shared/catalog-prices.ts";
-import { AI_PLAN_PRICES_NGN, buildDbPriceMap, checkOrderPrice, normName, parseItemsSummary } from "../_shared/pricing.ts";
+import { AI_PLAN_PRICES_NGN, buildDbPriceMap, checkOrderPrice, flashSaleAllowancePct, normName, parseItemsSummary } from "../_shared/pricing.ts";
 import { escapeHtml } from "../_shared/auth.ts";
 import { sendMail } from "../_shared/mailer.ts";
 
@@ -24,13 +24,16 @@ async function checkPriceOrBlock(
   const mode = (Deno.env.get("PRICE_CHECK_MODE") ?? "enforce").toLowerCase();
   if (mode === "off") return null;
   try {
-    const [solar, locks, automation, cctv, products] = await Promise.all([
+    const [solar, locks, automation, cctv, products, promoRow] = await Promise.all([
       admin.from("solar_packages").select("package_number, inverter, total_price"),
       admin.from("smart_locks").select("name, price"),
       admin.from("home_automation_packages").select("name, price"),
       admin.from("cctv_packages").select("name, price"),
       admin.from("products").select("name, price"),
+      admin.from("site_settings").select("value").eq("key", "promotions").maybeSingle(),
     ]);
+    // Storefront Flash Sale (5%-10% off list) set in Admin > Retail Promotions.
+    const flashMaxPct = flashSaleAllowancePct((promoRow.data?.value ?? null) as Parameters<typeof flashSaleAllowancePct>[0]);
     const prices = {
       ...CATALOG_PRICES,
       ...buildDbPriceMap({
@@ -49,7 +52,7 @@ async function checkPriceOrBlock(
       discount = data?.active ? (data as { type: string; value: number }) : null;
     }
 
-    const check = checkOrderPrice({ summary: order.items_summary, total: Number(order.total), prices, discount });
+    const check = checkOrderPrice({ summary: order.items_summary, total: Number(order.total), prices, discount, flashMaxPct });
     if (check.status === "ok") return null;
 
     const ngn = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;

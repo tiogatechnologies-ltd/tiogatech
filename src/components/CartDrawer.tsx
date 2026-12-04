@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCartPricing } from "@/hooks/useCartPricing";
+import { formatRetailPrice } from "@/lib/retailPricing";
 import { Link } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Minus, Plus, Trash2, MessageCircle, Send, Loader2, ShoppingBag, CheckCircle2, Wallet } from "lucide-react";
@@ -30,7 +32,13 @@ const CartDrawer = () => {
   const { settings: features } = useSiteSetting("features");
   const flexiblePaymentEnabled = features?.flexible_payment_enabled !== false;
   const { user } = useAuth();
-  const { items, open, setOpen, remove, updateQty, clear, count } = useCart();
+  const { open, setOpen, remove, updateQty, clear, count } = useCart();
+  // Lines priced as of now (flash sale applied); used for display, totals and quick orders.
+  const cartPricing = useCartPricing();
+  const items = useMemo(
+    () => cartPricing.lines.map((l) => ({ ...l, price: l.unitLabel, numericPrice: l.unitPrice })),
+    [cartPricing.lines],
+  );
   // Power Up Rewards: show how close the cart is to unlocking what the visitor won.
   const { settings: shippingSettings } = useSiteSetting("shipping");
   const [powerUp] = usePowerUpState();
@@ -190,7 +198,14 @@ const CartDrawer = () => {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground line-clamp-2">{i.name}</p>
-                    {i.price && <p className="text-xs text-primary font-bold mt-0.5">{i.price}</p>}
+                    {i.price && (
+                      <p className="text-xs text-primary font-bold mt-0.5">
+                        {i.price}
+                        {i.onSale && i.basePrice ? (
+                          <span className="ml-1.5 text-[11px] font-medium text-muted-foreground line-through">{formatRetailPrice(i.basePrice)}</span>
+                        ) : null}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between mt-2">
                       <div className="inline-flex items-center rounded-full border border-border">
                         <button onClick={() => updateQty(i.id, i.quantity - 1)} className="h-8 w-8 grid place-items-center text-muted-foreground hover:text-foreground" aria-label="Decrease quantity"><Minus size={13} /></button>

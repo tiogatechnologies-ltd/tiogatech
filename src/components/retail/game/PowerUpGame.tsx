@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/contexts/CartContext";
+import { useCartPricing } from "@/hooks/useCartPricing";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
 import { usePowerUpState } from "@/hooks/usePowerUp";
 import { isShopRoute } from "@/lib/shopRoutes";
@@ -50,7 +51,7 @@ export default function PowerUpGame() {
 
   const live = loaded && cfg.enabled && onShop && cfg.prizes.length >= 2;
   const available = spinsAvailable(state, cfg);
-  const subtotal = useMemo(() => items.reduce((s, i) => s + (i.numericPrice || 0) * i.quantity, 0), [items]);
+  const { subtotal } = useCartPricing(); // flash-sale aware, same figure as checkout
   const count = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
   const soonest = useMemo(
     () => state.rewards.filter((r) => isRewardActive(r)).sort((a, b) => a.expires_at.localeCompare(b.expires_at))[0] ?? null,

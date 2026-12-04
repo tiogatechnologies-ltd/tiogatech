@@ -1,12 +1,16 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
 import { formatRetailPrice, masterPriceFor } from "@/lib/retailPricing";
 import { resolveProductImage, handleProductImageError } from "@/lib/productImages";
 import { resolveCampaignEndsAt, useSharedCountdown } from "@/lib/countdownTicker";
+import { flashSalePrice, flashSaleRange, isFlashSaleLive } from "@/lib/promoDisplay";
+
+/** Id of the built-in Flash Sale hero slide (shown only while a flash sale is live). */
+export const FLASH_SALE_SLIDE_ID = "flash-sale";
 
 export interface HeroSlideContent {
   id: string;
@@ -305,6 +309,34 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
 
   const showBfBadges = promos?.show_black_friday_badges !== false;
 
+  // Flash Sale slide: leads the carousel while an admin-run flash sale is live
+  // (Admin Section Controls > "Flash Sale Banner"), like the Black Friday slide did.
+  const flashLive = isFlashSaleLive(promos);
+  const flashRange = flashSaleRange(promos);
+  const flashPctLabel = flashRange.min === flashRange.max ? `${flashRange.min}%` : `${flashRange.min}-${flashRange.max}%`;
+  const showFlashSlide = flashLive && promos?.show_flash_deals_bar !== false;
+  const flashCountdown = useSharedCountdown(promos?.flash_sale_ends_at || null);
+  const flashSlide = useMemo<HeroSlideContent>(
+    () => ({
+      id: FLASH_SALE_SLIDE_ID,
+      is_active: true,
+      badge: "FLASH SALE",
+      headline: `Flash Sale: ${flashPctLabel} off.`,
+      subheadline:
+        promos?.flash_sale_scope === "selected"
+          ? `Real ${flashPctLabel} off our regular prices on selected inverters, batteries, solar, smart locks, CCTV and smart home items. The lower price is applied automatically at checkout, no code needed.`
+          : `Real ${flashPctLabel} off our regular prices on inverters, batteries, solar, smart locks, CCTV, smart home and packages. The lower price is applied automatically at checkout, no code needed.`,
+      highlight_text: "",
+      discount_pct: null,
+      image_url: "",
+      cta_text: "Shop the Flash Sale",
+      cta_link: "/retail#catalog-grid-top",
+      secondary_cta_text: "View Packages on Sale",
+      secondary_cta_link: "/packages",
+    }),
+    [flashPctLabel, promos?.flash_sale_scope],
+  );
+
   const slides = useMemo(() => {
     // If admin explicitly saved a slides array and hid all of them, return empty
     if (Array.isArray(content?.slides) && content.slides.length > 0 && configuredSlides.length === 0) {
@@ -341,8 +373,9 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
       ordered.push(FEATURED_SRNE_20KW_SLIDE);
     }
 
-    return ordered.filter((s) => s.is_active && s.headline && !hiddenSlideIds.has(s.id)).map(priceHeroSlide);
-  }, [content?.slides, configuredSlides, hiddenSlideIds, showBfBadges]);
+    const priced = ordered.filter((s) => s.is_active && s.headline && !hiddenSlideIds.has(s.id)).map(priceHeroSlide);
+    return showFlashSlide ? [flashSlide, ...priced] : priced;
+  }, [content?.slides, configuredSlides, hiddenSlideIds, showBfBadges, showFlashSlide, flashSlide]);
 
   const totalSlides = slides.length;
 
@@ -436,7 +469,19 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
               >
                 {/* Eyebrow Squared Label (NO pills) */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  {showBfBadges && (
+                  {slide.id === FLASH_SALE_SLIDE_ID ? (
+                    <>
+                      <span
+                        data-testid="hero-flash-sale-badge"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-red-600 text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest shadow-xs"
+                      >
+                        <Zap size={11} className="fill-current" /> Flash Sale
+                      </span>
+                      <span className="text-[11px] font-semibold tracking-wider text-neutral-300 uppercase">
+                        · {flashPctLabel} off real prices
+                      </span>
+                    </>
+                  ) : showBfBadges && (
                     <span
                       data-testid="hero-black-friday-badge"
                       className="inline-flex items-center px-3 py-1 rounded-md bg-[#16a34a] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest shadow-xs"
@@ -444,7 +489,7 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                       BLACK FRIDAY
                     </span>
                   )}
-                  {slide.badge && (!showBfBadges || !slide.badge.toLowerCase().includes("black friday")) && (
+                  {slide.id !== FLASH_SALE_SLIDE_ID && slide.badge && (!showBfBadges || !slide.badge.toLowerCase().includes("black friday")) && (
                     <span className="text-[11px] font-semibold tracking-wider text-neutral-300 uppercase">
                       {showBfBadges ? `· ${slide.badge}` : slide.badge}
                     </span>
@@ -453,7 +498,12 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
 
                 {/* Headline with crisp emerald accent on Black Friday flagship */}
                 <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-display font-extrabold leading-[1.12] tracking-tight text-white">
-                  {slide.id === "black-friday-mega-sale" ? (
+                  {slide.id === FLASH_SALE_SLIDE_ID ? (
+                    <>
+                      Flash Sale:{" "}
+                      <span className="text-[#f87171]">{flashPctLabel} off.</span>
+                    </>
+                  ) : slide.id === "black-friday-mega-sale" ? (
                     <>
                       Our biggest sale{" "}
                       <span className="text-[#22c55e]">of the year.</span>
@@ -464,26 +514,24 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                 </h1>
 
                 {/* Promotional & Retail Pricing Block (for product-specific slides) */}
-                {(slide.promo_price_ngn != null || slide.price_ngn != null) && (
-                  <div className="flex items-baseline flex-wrap gap-2.5 sm:gap-3.5 pt-0.5">
-                    {slide.promo_price_ngn != null ? (
-                      <>
-                        <span className="text-2xl sm:text-3xl font-extrabold text-[#22c55e] tracking-tight tabular-nums">
-                          ₦{slide.promo_price_ngn.toLocaleString()}
-                        </span>
-                        {slide.price_ngn != null && (
-                          <span className="text-xs sm:text-sm text-neutral-400 line-through tabular-nums">
-                            ₦{slide.price_ngn.toLocaleString()}
-                          </span>
-                        )}
-                      </>
-                    ) : (
+                {/* Price: the real price, or (during a live flash sale only) the sale price with the real price struck through */}
+                {(slide.promo_price_ngn != null || slide.price_ngn != null) && (() => {
+                  const real = (slide.promo_price_ngn ?? slide.price_ngn) as number;
+                  const sale = flashSalePrice(real, promos, (slide as { source_id?: string }).source_id || slide.id);
+                  const showWas = sale < real && promos?.show_compare_at_price !== false;
+                  return (
+                    <div className="flex items-baseline flex-wrap gap-2.5 sm:gap-3.5 pt-0.5">
                       <span className="text-2xl sm:text-3xl font-extrabold text-[#22c55e] tracking-tight tabular-nums">
-                        ₦{slide.price_ngn!.toLocaleString()}
+                        ₦{sale.toLocaleString()}
                       </span>
-                    )}
-                  </div>
-                )}
+                      {showWas && (
+                        <span className="text-xs sm:text-sm text-neutral-400 line-through tabular-nums">
+                          ₦{real.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Subheadline */}
                 {slide.subheadline && (
@@ -492,25 +540,34 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                   </p>
                 )}
 
-                {/* WS5: Intavalto-style 4-Box Honest Countdown ("DEALS END IN") */}
-                {showBfBadges && heroCountdown.active && !isFlashDealDisabled && (
+                {/* WS5: Intavalto-style 4-Box Honest Countdown ("DEALS END IN").
+                    Flash Sale slide: counts down to the sale's own end time (hidden when none is set). */}
+                {(slide.id === FLASH_SALE_SLIDE_ID ? flashCountdown.active : showBfBadges && heroCountdown.active && !isFlashDealDisabled) && (
                   <div
                     role="timer"
                     aria-live="off"
-                    aria-label="Black Friday deals countdown"
-                    data-testid="hero-bf-countdown"
+                    aria-label={slide.id === FLASH_SALE_SLIDE_ID ? "Flash sale countdown" : "Black Friday deals countdown"}
+                    data-testid={slide.id === FLASH_SALE_SLIDE_ID ? "hero-flash-countdown" : "hero-bf-countdown"}
                     className="pt-1"
                   >
                     <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400 mb-2">
-                      Deals end in
+                      {slide.id === FLASH_SALE_SLIDE_ID ? "Sale ends in" : "Deals end in"}
                     </span>
                     <div className="inline-grid grid-cols-4 gap-2 tabular-nums">
-                      {[
-                        { val: heroCountdown.d, label: "DAYS" },
-                        { val: heroCountdown.h, label: "HRS" },
-                        { val: heroCountdown.m, label: "MINS" },
-                        { val: heroCountdown.s, label: "SECS" },
-                      ].map((unit) => (
+                      {(slide.id === FLASH_SALE_SLIDE_ID
+                        ? [
+                            { val: flashCountdown.d, label: "DAYS" },
+                            { val: flashCountdown.h, label: "HRS" },
+                            { val: flashCountdown.m, label: "MINS" },
+                            { val: flashCountdown.s, label: "SECS" },
+                          ]
+                        : [
+                            { val: heroCountdown.d, label: "DAYS" },
+                            { val: heroCountdown.h, label: "HRS" },
+                            { val: heroCountdown.m, label: "MINS" },
+                            { val: heroCountdown.s, label: "SECS" },
+                          ]
+                      ).map((unit) => (
                         <div
                           key={unit.label}
                           className="min-w-[54px] sm:min-w-[60px] rounded-md bg-white/[0.08] border border-white/15 px-2.5 py-2 text-center backdrop-blur-sm shadow-inner"
@@ -606,9 +663,18 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                 transition={{ duration: 0.32, ease: "easeOut" }}
                 className="relative flex items-center justify-center w-full"
               >
-                {slide.id === "black-friday-mega-sale" ? (
+                {slide.id === "black-friday-mega-sale" || slide.id === FLASH_SALE_SLIDE_ID ? (
                   /* Floating Real Tioga Hardware Group (Smart Locks, CCTV, Switches, Solar Inverter & LiFePO4 Battery) */
                   <div className="relative w-full max-w-[540px] h-[250px] sm:h-[310px] md:h-[340px] flex items-end justify-center">
+                    {slide.id === FLASH_SALE_SLIDE_ID && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute left-0 top-0 z-40 rounded-xl bg-red-600 px-3.5 py-2 text-white shadow-[0_12px_30px_rgba(220,38,38,0.45)] rotate-[-4deg]"
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-widest leading-none">Flash Sale</span>
+                        <span className="block font-display text-2xl sm:text-3xl font-extrabold leading-tight">{flashPctLabel} OFF</span>
+                      </div>
+                    )}
                     {/* Back layer: Solar Panels + Hybrid Inverter + LiFePO4 Battery */}
                     <img
                       src="/products/categories/cat-solar-panels.png"

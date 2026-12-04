@@ -18,7 +18,7 @@ import { useHomeAutomationPackages, type HomeAutomationPackage } from "@/hooks/u
 import { openLeadForm } from "@/components/SiteHeader";
 import { toast } from "sonner";
 import { breadcrumbJsonLd, SITE_URL } from "@/lib/seoSchema";
-import { savingsPct as autoSavingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct as autoSavingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
 
@@ -141,10 +141,12 @@ export const AutomationPackageDetail = () => {
     );
   }
 
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(pkg.price, promos, pkg.id);
   const compareAt = resolveCompareAt(pkg.price, (pkg as any).compare_at_price, promos, pkg.id);
-  const pct = autoSavingsPct(pkg.price, compareAt);
-  const wasPrice = calcWasPrice(pkg.price, compareAt);
-  const savedAmount = calcSavedAmount(pkg.price, compareAt);
+  const pct = autoSavingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
   const tierIcons = TIER_FEATURES[pkg.tier] ?? TIER_FEATURES["Riviera"];
 
   const jsonLd = [
@@ -254,7 +256,7 @@ export const AutomationPackageDetail = () => {
                 <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Package Investment</p>
                 <div className="flex flex-col sm:flex-row sm:items-end gap-1.5 sm:gap-4 mb-2">
                   <span className="text-3xl sm:text-4xl font-display font-bold text-foreground leading-tight">
-                    {pkg.price ? `From ${fmtN(pkg.price)}` : fmtAuto(pkg)}
+                    {salePrice ? `From ${fmtN(salePrice)}` : fmtAuto(pkg)}
                   </span>
                   {wasPrice && savedAmount && pct ? (
                     <div className="flex flex-wrap sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0 pb-0.5 sm:pb-1">
@@ -302,7 +304,7 @@ export const AutomationPackageDetail = () => {
                     itemType="package"
                     itemId={pkg.id}
                     itemImage={pkg.image}
-                    price={pkg.price}
+                    price={salePrice ?? pkg.price}
                   />
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -379,7 +381,7 @@ export const AutomationPackageDetail = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                   {[
                     { label: "Individual Retail", value: `From ${fmtN(wasPrice)}`, muted: true },
-                    { label: "Bundle Price", value: fmtAuto(pkg), highlight: true },
+                    { label: "Bundle Price", value: salePrice && salePrice !== pkg.price ? fmtN(salePrice) : fmtAuto(pkg), highlight: true },
                     { label: "You Save", value: `${fmtN(savedAmount)} (${pct}%)`, green: true },
                   ].map(({ label, value, muted, highlight, green }) => (
                     <div key={label} className={`p-3 rounded-xl text-center ${highlight ? "bg-primary text-primary-foreground" : "bg-card border border-border"}`}>
@@ -405,7 +407,7 @@ export const AutomationPackageDetail = () => {
                   itemType="package"
                   itemId={pkg.id}
                   itemImage={pkg.image}
-                  price={pkg.price}
+                  price={salePrice ?? pkg.price}
                 />
               </div>
             </div>
@@ -484,7 +486,7 @@ export const AutomationPackageDetail = () => {
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground">{pkg.tier} Tier</p>
-            <p className="font-display font-bold text-foreground text-base leading-none">{fmtAuto(pkg)}</p>
+            <p className="font-display font-bold text-foreground text-base leading-none">{salePrice && salePrice !== pkg.price ? fmtN(salePrice) : fmtAuto(pkg)}</p>
           </div>
           <button onClick={handleAdd} className={`px-5 py-3 rounded-2xl border-2 text-sm font-bold transition-all shrink-0 ${addedAnim ? "border-emerald-500 bg-emerald-500 text-white" : "border-primary text-primary hover:bg-primary hover:text-primary-foreground"}`}>
             {addedAnim ? "Added ✓" : "Cart"}

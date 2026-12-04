@@ -17,6 +17,11 @@ import {
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import bgBundle from "@/assets/hero-smart-home.jpg";
 import { breadcrumbJsonLd } from "@/lib/seoSchema";
+import { useSiteSetting } from "@/hooks/useSiteSetting";
+import StorefrontAdminBar from "@/components/admin/StorefrontAdminBar";
+import { flashSaleRange, isFlashSaleLive } from "@/lib/promoDisplay";
+import { useSharedCountdown } from "@/lib/countdownTicker";
+import { Zap } from "lucide-react";
 
 import SolarPackagesSection from "@/components/SolarPackagesSection";
 import SmartLocksSection from "@/components/SmartLocksSection";
@@ -93,6 +98,12 @@ const TRUST_STATS = [
 ];
 
 const Packages = () => {
+  const { settings: promos } = useSiteSetting("promotions");
+  // Flash Sale shown inside the page hero (Admin Section Controls > Packages "Flash Sale Banner").
+  const flashRange = flashSaleRange(promos);
+  const flashPctLabel = flashRange.min === flashRange.max ? `${flashRange.min}%` : `${flashRange.min}-${flashRange.max}%`;
+  const showFlashInHero = isFlashSaleLive(promos) && promos?.packages_show_flash_bar !== false;
+  const flashCountdown = useSharedCountdown(promos?.flash_sale_ends_at || null);
   const [active, setActive] = useState<CategoryKey>("all");
   const [showFloatingFilter, setShowFloatingFilter] = useState(true);
   const lastScrollY = useRef(0);
@@ -195,7 +206,8 @@ const Packages = () => {
       />
       <SiteHeader />
 
-      {/* Hero */}
+      {/* Hero (Admin Section Controls: Packages "Hero Banner") */}
+      {promos?.packages_show_hero !== false ? (
       <PageHero
         eyebrow="Engineered Turnkey Bundles"
         title="Everything you need. Pre-engineered."
@@ -203,6 +215,34 @@ const Packages = () => {
         backgroundImage={bgBundle}
         backgroundAlt="Tioga Technologies curated product bundles"
       >
+        {showFlashInHero && (
+          <div data-testid="packages-hero-flash-sale" className="mb-4 flex flex-col items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow">
+                <Zap size={12} className="fill-current" /> Flash Sale
+              </span>
+              <span className="text-sm sm:text-base font-display font-extrabold text-white">{flashPctLabel} off every package, applied at checkout</span>
+            </div>
+            {flashCountdown.active && (
+              <div role="timer" aria-live="off" aria-label="Flash sale countdown" className="flex items-center gap-2 text-white">
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/70">Sale ends in</span>
+                <div className="inline-grid grid-cols-4 gap-1.5 tabular-nums">
+                  {[
+                    { val: flashCountdown.d, label: "DAYS" },
+                    { val: flashCountdown.h, label: "HRS" },
+                    { val: flashCountdown.m, label: "MINS" },
+                    { val: flashCountdown.s, label: "SECS" },
+                  ].map((u) => (
+                    <div key={u.label} className="min-w-[46px] rounded-md border border-white/20 bg-white/10 px-2 py-1 text-center backdrop-blur-sm">
+                      <span className="block font-mono text-base font-extrabold leading-none">{String(u.val).padStart(2, "0")}</span>
+                      <span className="mt-0.5 block text-[8px] font-bold tracking-wider text-white/70 leading-none">{u.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
           <button
             onClick={() => openLeadForm("packages_hero")}
@@ -218,8 +258,16 @@ const Packages = () => {
           </Link>
         </div>
       </PageHero>
+      ) : (
+        <div className="h-[72px] sm:h-[84px]" aria-hidden />
+      )}
 
-      {/* Clean Value Props Strip */}
+      {/* Admin Section Controls (admins only) + Flash Sale bar */}
+      <div className="section-container pt-4">
+        <StorefrontAdminBar page="packages" />
+      </div>
+
+      {promos?.packages_show_value_props !== false && (
       <div className="border-b border-border bg-card">
         <div className="section-container py-3 sm:py-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
           {TRUST_STATS.map(({ icon: Icon, value, label }) => (
@@ -235,6 +283,7 @@ const Packages = () => {
           ))}
         </div>
       </div>
+      )}
 
       {/* Smart Auto-Hiding Sticky Category Filter Bar (hides on scroll down, reappears on scroll up) */}
       <div
@@ -284,7 +333,8 @@ const Packages = () => {
         </div>
       </div>
 
-      {/* Redesigned Package Lines Showcase */}
+      {/* Package Lines Showcase (Admin Section Controls: Packages "Category Grid") */}
+      {promos?.packages_show_category_showcase !== false && (
       <section id="categories" className="section-padding bg-background scroll-mt-24">
         <div className="section-container">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 mb-6 sm:mb-10">
@@ -394,6 +444,7 @@ const Packages = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* Package sections */}
       <div id="all-packages">

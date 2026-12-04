@@ -68,19 +68,14 @@ describe("Shop & Packages UX Plan (WS1–WS7 + Foundations)", () => {
       expect(resolveCampaignEndsAt("2026-09-18T19:13:17.340Z", afterSale)).toBeNull();
     });
 
-    it("resolveRealCompareAt ignores randomized fallback when no genuine compare_at or policy exists", () => {
+    it("resolveRealCompareAt only strikes through the real price during a live flash sale", () => {
       const opts = { show_compare_at_price: true, default_markup_pct: 30, randomize_fallback_pct: true };
       expect(resolveRealCompareAt(500_000, null, opts, "random-id", "UnconfiguredBrand")).toBeNull();
-      expect(resolveRealCompareAt(500_000, 650_000, opts, "real-id", "UnconfiguredBrand")).toBe(650_000);
+      expect(resolveRealCompareAt(500_000, 650_000, opts, "real-id", "UnconfiguredBrand")).toBeNull();
       expect(
-        resolveRealCompareAt(
-          500_000,
-          null,
-          { ...opts, brand_overrides: { SRNE: { discount_pct: 20 } } },
-          "brand-id",
-          "SRNE",
-        ),
-      ).toBe(625_000);
+        resolveRealCompareAt(500_000, null, { ...opts, brand_overrides: { SRNE: { discount_pct: 20 } } }, "brand-id", "SRNE"),
+      ).toBeNull();
+      expect(resolveRealCompareAt(500_000, null, { ...opts, flash_sale_enabled: true }, "sale-id")).toBe(500_000);
     });
   });
 

@@ -54,12 +54,22 @@ export interface PromotionSettings {
   show_social_proof?: boolean;
   /** Optional curated list of product IDs to feature in the Black Friday Deals Row. */
   flash_deal_product_ids?: string[];
-  /** Master switch for the struck-through "was" price across the storefront. */
+  /** "% OFF Prices": show the struck-through real price and % badge during a flash sale. */
   show_compare_at_price: boolean;
-  /**
-   * List-price markup, as a percentage above the selling price, used for any
-   * item that has no genuine previous price recorded against it.
-   */
+  /** Flash Sale master switch (real 5%-10% off, charged at checkout). */
+  flash_sale_enabled?: boolean;
+  /** ISO end time of the flash sale; empty = until switched off. */
+  flash_sale_ends_at?: string | null;
+  flash_sale_min_pct?: number;
+  flash_sale_max_pct?: number;
+  /** "all" items, or only `flash_deal_product_ids`. */
+  flash_sale_scope?: "all" | "selected";
+  /** Packages page sections (the retail switches above cover /retail). */
+  packages_show_hero?: boolean;
+  packages_show_flash_bar?: boolean;
+  packages_show_value_props?: boolean;
+  packages_show_category_showcase?: boolean;
+  /** Legacy (old inflated "was" prices); ignored. */
   default_markup_pct: number;
   badge_format?: "save_pct" | "save_amount" | "pct_off";
   product_overrides?: Record<string, {
@@ -68,23 +78,12 @@ export interface PromotionSettings {
     custom_badge?: string | null;
     exclude?: boolean;
   }>;
-  /**
-   * Per-brand discount policy, e.g. { "Luxpower": { discount_pct: 20 } }.
-   * Applied to any item of that brand with no genuine previous price and no
-   * product-specific override. Lets different brands show different "Save %"
-   * badges instead of one storewide markup.
-   */
+  /** Legacy (old brand-wide fake "was" prices); ignored. */
   brand_overrides?: Record<string, {
     discount_pct?: number | null;
     exclude?: boolean;
   }>;
-  /**
-   * When true (default), any product with no override, no genuine previous
-   * price, and no brand policy gets a varied 5%-20% "Save %" badge derived
-   * from its own id - so listings look like a real varied sale (Temu-style)
-   * instead of one identical percentage on every item. Set to false to fall
-   * back to one flat `default_markup_pct` for everything instead.
-   */
+  /** Legacy (old random fake "was" prices); ignored. */
   randomize_fallback_pct?: boolean;
 }
 
@@ -165,14 +164,20 @@ export const SETTING_DEFAULTS = {
     show_social_proof: true,
     flash_deal_product_ids: [],
     show_compare_at_price: true,
-    default_markup_pct: 30,
+    flash_sale_enabled: false,
+    flash_sale_ends_at: "",
+    flash_sale_min_pct: 5,
+    flash_sale_max_pct: 10,
+    flash_sale_scope: "all",
+    packages_show_hero: true,
+    packages_show_flash_bar: true,
+    packages_show_value_props: true,
+    packages_show_category_showcase: true,
+    default_markup_pct: 0,
     badge_format: "pct_off",
     product_overrides: {},
-    brand_overrides: {
-      Luxpower: { discount_pct: 20 },
-      SRNE: { discount_pct: 20 },
-    },
-    randomize_fallback_pct: true,
+    brand_overrides: {},
+    randomize_fallback_pct: false,
   } as PromotionSettings,
   discounts: {
     show_code_field: true,
@@ -203,6 +208,22 @@ export type SettingGroup = keyof typeof SETTING_DEFAULTS;
 const cached = new Map<string, any>();
 const inflight = new Map<string, Promise<any>>();
 
+/**
+ * Localhost preview: `?flashsale=on` runs the Flash Sale in this tab without
+ * touching the live setting (`?flashsale=off` clears it). Ignored in production builds.
+ */
+function devFlashSalePreview(): boolean {
+  if (!import.meta.env.DEV || typeof window === "undefined") return false;
+  try {
+    const flag = new URLSearchParams(window.location.search).get("flashsale");
+    if (flag === "on") sessionStorage.setItem("tioga_flashsale_preview", "1");
+    if (flag === "off") sessionStorage.removeItem("tioga_flashsale_preview");
+    return sessionStorage.getItem("tioga_flashsale_preview") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function loadSetting<K extends SettingGroup>(group: K): Promise<(typeof SETTING_DEFAULTS)[K]> {
   const hit = cached.get(group);
   if (hit) return Promise.resolve(hit);
@@ -213,7 +234,10 @@ export function loadSetting<K extends SettingGroup>(group: K): Promise<(typeof S
     `site_settings?select=value&key=eq.${group}`,
   )
     .then(({ data }) => {
-      const merged = { ...SETTING_DEFAULTS[group], ...(data?.value || {}) };
+      let merged = { ...SETTING_DEFAULTS[group], ...(data?.value || {}) } as (typeof SETTING_DEFAULTS)[K];
+      if (group === "promotions" && devFlashSalePreview()) {
+        merged = { ...merged, flash_sale_enabled: true, flash_sale_ends_at: "", show_compare_at_price: true, show_flash_deals_bar: true, packages_show_flash_bar: true, show_flash_deal_cards: true } as (typeof SETTING_DEFAULTS)[K];
+      }
       cached.set(group, merged);
       return merged;
     })

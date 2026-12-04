@@ -43,7 +43,7 @@ import { matchesSlug, productPath } from "@/lib/productSlug";
 import { inferBrand, normalizeCategory } from "@/lib/productBrand";
 import { mergeProducts } from "@/lib/mergeProducts";
 import { parseRetailPrice } from "@/lib/retailPricing";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, isBlackFridayProduct } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, isBlackFridayProduct, flashSalePrice } from "@/lib/promoDisplay";
 import { breadcrumbJsonLd, SITE_URL } from "@/lib/seoSchema";
 import { PRODUCTS as STATIC_PRODUCTS } from "@/data/products";
 import { resolveProductImage, getMultiAngleProductImages, handleProductImageError, isRepresentativeProductImage, getProductPhotoCaption } from "@/lib/productImages";
@@ -376,10 +376,12 @@ export const ProductDetail = () => {
   const isWishlisted = isInWishlist(product.id);
 
   // Cosmetic promo calculations
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(numPrice, promos, product.id);
   const compareAt = resolveCompareAt(numPrice, (product as any).compare_at_price, promos, product.id, (product as any).brand);
-  const pct = savingsPct(numPrice, compareAt);
-  const wasPrice = calcWasPrice(numPrice, compareAt);
-  const savedAmount = calcSavedAmount(numPrice, compareAt);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -622,7 +624,7 @@ export const ProductDetail = () => {
                     <div className="flex items-baseline gap-3 flex-wrap">
                       <span className="font-display text-3xl sm:text-4xl font-black text-foreground">
                         {numPrice > 0 ? (
-                          `₦${numPrice.toLocaleString("en-NG")}`
+                          `₦${salePrice.toLocaleString("en-NG")}`
                         ) : (
                           formatPrice(product.price)
                         )}
@@ -643,7 +645,7 @@ export const ProductDetail = () => {
                     <div className="w-full sm:w-auto text-left sm:text-right">
                       <span className="text-[11px] text-muted-foreground block">Spread payment with direct debit</span>
                       <span className="text-xs font-bold text-primary">
-                        From ₦{Math.round(numPrice / 6).toLocaleString("en-NG")}/mo
+                        From ₦{Math.round(salePrice / 6).toLocaleString("en-NG")}/mo
                       </span>
                     </div>
                   )}
@@ -664,7 +666,7 @@ export const ProductDetail = () => {
                   itemType="product"
                   itemId={product.id}
                   itemImage={images[0]}
-                  price={numPrice || undefined}
+                  price={salePrice || undefined}
                 />
               </div>
 
@@ -1191,7 +1193,7 @@ export const ProductDetail = () => {
           refId={product.id}
           name={product.name}
           image={images[0] || product.image_url}
-          priceLabel={numPrice > 0 ? `₦${numPrice.toLocaleString("en-NG")}` : formatPrice(product.price)}
+          priceLabel={numPrice > 0 ? `₦${salePrice.toLocaleString("en-NG")}` : formatPrice(product.price)}
           numericPrice={numPrice}
           quantity={quantity}
           onQuantityChange={(nextQty) => {

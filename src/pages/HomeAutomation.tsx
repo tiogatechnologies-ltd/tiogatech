@@ -14,7 +14,7 @@ import FlexiblePaymentButton from "@/components/FlexiblePaymentButton";
 import bgAutomation from "@/assets/bg-voltai-ai.jpg";
 import featureApp from "@/assets/feature-smart-app.jpg";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/seoSchema";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 
 const fmt = (p: HomeAutomationPackage) =>
   p.price_label ?? (p.price ? `From ₦${(p.price / 1_000_000).toFixed(1)}M` : "Custom Quote");
@@ -31,11 +31,13 @@ const PackageCard = ({ pkg, i }: { pkg: HomeAutomationPackage; i: number }) => {
   // Strikethrough only appears when a genuine previous price is recorded.
   const { settings: promos } = useSiteSetting("promotions");
   const { settings: features } = useSiteSetting("features");
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(pkg.price, promos, pkg.id);
   const compareAt = resolveCompareAt(pkg.price, (pkg as any).compare_at_price, promos, pkg.id);
-  const pct = savingsPct(pkg.price, compareAt);
-  const wasPriceVal = calcWasPrice(pkg.price, compareAt);
-  const savedAmount = calcSavedAmount(pkg.price, compareAt);
-  const monthlyEst = pkg.price ? Math.round(pkg.price / 3) : null;
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPriceVal = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
+  const monthlyEst = salePrice ? Math.round(salePrice / 3) : null;
 
   const handleAdd = (e?: React.MouseEvent) => {
     e?.preventDefault?.();
@@ -192,7 +194,7 @@ const PackageCard = ({ pkg, i }: { pkg: HomeAutomationPackage; i: number }) => {
             <div className="min-w-0 flex-1">
               {/* Main Price */}
               <p className="text-base sm:text-lg font-display font-bold text-foreground leading-tight">
-                {pkg.price ? `From ₦${Math.round(pkg.price).toLocaleString("en-NG")}` : fmt(pkg)}
+                {salePrice ? `From ₦${Math.round(salePrice).toLocaleString("en-NG")}` : fmt(pkg)}
               </p>
               {/* Was Price (slashed) */}
               {wasPriceVal && savedAmount && (
@@ -243,7 +245,7 @@ const PackageCard = ({ pkg, i }: { pkg: HomeAutomationPackage; i: number }) => {
               itemType="automation"
               itemId={pkg.id}
               itemImage={pkg.image}
-              price={pkg.price ?? null}
+              price={salePrice ?? null}
             />
           </div>
         </div>

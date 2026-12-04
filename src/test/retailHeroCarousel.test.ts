@@ -167,18 +167,16 @@ describe("Retail Hero Carousel EcoFlow Slides & HD PNG Assets", () => {
     }
   });
 
-  it("marks all Solar, Inverter, Battery, and Smart Home automation products as Black Friday eligible with deals up to 50% OFF", () => {
+  it("marks Solar, Inverter, Battery and Smart Home products Black Friday eligible, but never invents a 'was' price", () => {
     expect(PRODUCTS.length).toBeGreaterThanOrEqual(1400);
-    let maxPctSeen = 0;
-
     for (const p of PRODUCTS) {
       expect(
         isBlackFridayProduct(p.category, p.name),
         `Product ${p.id} (${p.name} / ${p.category}) must be Black Friday eligible`
       ).toBe(true);
-
-      const price = p.numeric_price || Number(String(p.price || "").replace(/[^\d.]/g, ""));
+      const price = p.numeric_price || Number(String(p.price || "").replace(/[^d.]/g, ""));
       if (price > 0) {
+        // Honest pricing: outside a flash sale nothing is struck through.
         const compareAt = resolveCompareAt(
           price,
           p.compare_at_price ?? null,
@@ -186,16 +184,10 @@ describe("Retail Hero Carousel EcoFlow Slides & HD PNG Assets", () => {
           p.id,
           p.brand,
         );
-        expect(compareAt).not.toBeNull();
-        const pct = savingsPct(price, compareAt);
-        expect(pct).not.toBeNull();
-        expect(pct!).toBeGreaterThanOrEqual(10);
-        expect(pct!).toBeLessThanOrEqual(50);
-        if (pct! > maxPctSeen) maxPctSeen = pct!;
+        expect(compareAt).toBeNull();
+        expect(savingsPct(price, compareAt)).toBeNull();
       }
     }
-
-    expect(maxPctSeen).toBe(50);
   });
 
   it("counts down to Friday and advertises Free Installation for all Smart Locks Products without em dashes", () => {

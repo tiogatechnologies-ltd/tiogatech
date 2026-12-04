@@ -118,11 +118,32 @@ export type PriceCheck = {
  * Items the server does not recognise are reported as "unresolved" rather than
  * silently priced at zero, so the caller decides how strict to be.
  */
+/**
+ * Largest storefront Flash Sale % the server should accept right now, read
+ * from `site_settings.promotions` (the same switch the storefront uses).
+ * 0 when no sale is running. Company policy caps flash sales at 5%-10%.
+ * A short grace period after the end time covers checkouts started just
+ * before the sale closed.
+ */
+export function flashSaleAllowancePct(
+  promotions: { flash_sale_enabled?: boolean; flash_sale_ends_at?: string | null; flash_sale_max_pct?: number } | null | undefined,
+  now: number = Date.now(),
+  graceMs: number = 30 * 60 * 1000,
+): number {
+  if (!promotions?.flash_sale_enabled) return 0;
+  const end = promotions.flash_sale_ends_at ? Date.parse(promotions.flash_sale_ends_at) : NaN;
+  if (Number.isFinite(end) && end + graceMs <= now) return 0;
+  const max = Number(promotions.flash_sale_max_pct);
+  return Math.min(10, Math.max(5, Number.isFinite(max) && max > 0 ? max : 10));
+}
+
 export function checkOrderPrice(args: {
   summary: string | null | undefined;
   total: number;
   prices: Record<string, number>;
   discount?: DiscountRow;
+  /** Live storefront flash sale % (see flashSaleAllowancePct); items may sell up to this much below list. */
+  flashMaxPct?: number;
 }): PriceCheck {
   const items = parseItemsSummary(args.summary);
   const total = Number(args.total) || 0;
@@ -143,9 +164,13 @@ export function checkOrderPrice(args: {
     else expected += price * item.qty;
   }
 
-  const allowed = maxDiscountFor(expected, args.discount);
+  // During a flash sale the storefront charges up to `flashMaxPct` below list,
+  // and any discount code then applies to that lower subtotal.
+  const flashPct = Math.min(10, Math.max(0, Number(args.flashMaxPct) || 0));
+  const afterFlash = Math.round(expected * (1 - flashPct / 100));
+  const allowed = maxDiscountFor(afterFlash, args.discount);
   const tolerance = Math.max(100, Math.round(expected * 0.001));
-  const floor = Math.max(0, expected - allowed - tolerance);
+  const floor = Math.max(0, afterFlash - allowed - tolerance);
 
   if (expected > 0 && total < floor) return { status: "underpaid", expected, floor, total, unresolved };
   if (unresolved.length > 0) return { status: "unresolved", expected, floor, total, unresolved };

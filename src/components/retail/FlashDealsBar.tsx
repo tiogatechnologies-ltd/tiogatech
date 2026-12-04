@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
+import { flashSaleRange, isFlashSaleLive } from "@/lib/promoDisplay";
 import {
   BLACK_FRIDAY_END_ISO,
   resolveCampaignEndsAt,
@@ -61,47 +62,35 @@ export const useCountdown = (endsAt?: string | null): CountdownParts => {
 
 interface FlashDealsBarProps {
   onSelectCategory?: (category: string) => void;
+  /** Which page's "Flash Sale Bar" switch controls this bar. */
+  page?: "retail" | "packages";
 }
 
-export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
-  const { content } = useLandingContent("flash_deal");
+export const FlashDealsBar = ({ onSelectCategory, page = "retail" }: FlashDealsBarProps) => {
   const { settings: promos } = useSiteSetting("promotions");
 
-  // Merge loaded content with default fallback so the bar is always complete and working
-  const rawDeal = (content as Partial<FlashDealContent>) || {};
-  const isLegacyHeadline =
-    !rawDeal.headline ||
-    !/black\s*friday/i.test(rawDeal.headline);
-
-  const rawHeadline = (rawDeal.headline || "").replace(/\s*\u2014\s*/g, " · ");
-  const rawDescription = (rawDeal.description || "")
-    .replace(/\s*\u2014\s*/g, " - ")
-    .replace(/\s*Official 5-Year Warranty.*$/i, "")
-    .trim();
-
-  const effectiveEndsAt = resolveCampaignEndsAt(rawDeal.ends_at) || "";
-
+  // Shown only while the admin Flash Sale is live. All wording comes from the
+  // real sale settings (5%-10% off), never from old campaign copy.
+  const flashLive = isFlashSaleLive(promos);
+  const { min, max } = flashSaleRange(promos);
+  const pctLabel = min === max ? `${min}% OFF` : `${min}-${max}% OFF`;
   const deal: FlashDealContent = {
     ...DEFAULT_FLASH_DEAL,
-    ...rawDeal,
-    headline: isLegacyHeadline ? DEFAULT_FLASH_DEAL.headline : rawHeadline,
-    discount_label: isLegacyHeadline ? DEFAULT_FLASH_DEAL.discount_label : (rawDeal.discount_label || DEFAULT_FLASH_DEAL.discount_label),
-    description: isLegacyHeadline ? DEFAULT_FLASH_DEAL.description : (rawDescription || DEFAULT_FLASH_DEAL.description),
-    perk_label: DEFAULT_FLASH_DEAL.perk_label,
-    ends_at: effectiveEndsAt,
+    headline: "Flash Sale",
+    discount_label: pctLabel,
+    description:
+      promos?.flash_sale_scope === "selected"
+        ? `Real ${pctLabel.toLowerCase()} our regular prices on selected items. The lower price is applied automatically at checkout, no code needed.`
+        : `Real ${pctLabel.toLowerCase()} our regular prices across the store. The lower price is applied automatically at checkout, no code needed.`,
+    ends_at: promos?.flash_sale_ends_at || "",
   };
 
-  // Hooks must run on every render regardless of is_active
-  const timeLeft = useCountdown(deal.ends_at);
+  // Hooks must run on every render
+  const timeLeft = useCountdown(deal.ends_at || null);
   const format = (n: number) => n.toString().padStart(2, "0");
 
-  // If admin explicitly disabled the flash deal, respect that choice
-  if (promos?.show_flash_deals_bar === false || (content && content.is_active === false)) {
-    return null;
-  }
-
-  // Honesty rule (WS5): when the campaign end date has passed, hide the flash deal banner completely
-  if (!timeLeft.active) {
+  const barHidden = page === "packages" ? promos?.packages_show_flash_bar === false : promos?.show_flash_deals_bar === false;
+  if (!flashLive || barHidden) {
     return null;
   }
 
@@ -114,8 +103,8 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
 
   return (
     <aside
-      aria-label="Black Friday Promotional Banner"
-      data-testid="black-friday-promo-bar"
+      aria-label="Flash Sale"
+      data-testid="flash-sale-bar"
       className="relative rounded-2xl bg-[#0c100e] border border-white/10 p-4 sm:p-6 md:p-7 mb-6 sm:mb-8 shadow-sm transition-all text-white overflow-hidden"
     >
       <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4">
@@ -148,14 +137,15 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
 
         {/* Right Section: Honest Campaign Countdown & Smart Lock Perk */}
         <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3 sm:gap-6 w-full xl:w-auto justify-between xl:justify-end border-t xl:border-t-0 pt-3.5 xl:pt-0 border-white/10 shrink-0">
+          {timeLeft.active && (
           <div
             role="timer"
             aria-live="off"
-            aria-label="Black Friday deals countdown"
+            aria-label="Flash sale countdown"
             className="flex items-center gap-2 text-xs font-semibold"
           >
             <span className="font-bold tracking-wider uppercase text-[11px] text-neutral-400">
-              Deals end in:
+              Sale ends in:
             </span>
             <div className="flex items-center gap-1 font-mono tabular-nums text-xs sm:text-sm font-bold">
               <div className="px-2 py-1 rounded-md bg-white/[0.08] border border-white/15 text-white">
@@ -179,6 +169,7 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
               </div>
             </div>
           </div>
+          )}
 
           {deal.perk_label && (
             <Link
@@ -192,7 +183,7 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
         </div>
       </div>
 
-      {/* Dual Official Black Friday Visual Banner Cards */}
+      {/* Two category cards for the flash sale */}
       {promos?.show_flash_deal_cards !== false && (
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mt-5 pt-5 border-t border-white/10">
           <Link
@@ -202,15 +193,15 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
           >
             <div className="relative w-full h-72 sm:h-80 md:h-[360px] lg:h-[420px] xl:h-[450px] bg-[#051a08] flex items-center justify-center overflow-hidden">
               <img
-                src="/banners/black-friday-sales.webp"
-                alt="Tioga Technologies Black Friday - Smart Home Automation & Smart Door Locks"
+                src="/products/categories/cat-smart-locks.png"
+                alt="Smart home automation and smart door locks"
                 className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-500"
                 loading="eager"
               />
             </div>
             <div className="bg-[#111714] border-t border-white/10 px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
               <p className="text-xs sm:text-sm md:text-base font-display font-bold text-white leading-snug">
-                Smart Home Automation & Smart Door Locks · Up to 50% OFF
+                Smart Home Automation & Smart Door Locks · Flash Sale {pctLabel}
               </p>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#00e640] text-slate-950 text-xs font-bold group-hover:bg-emerald-400 transition-colors shrink-0">
                 Shop Smart Home & Locks <ArrowRight size={14} />
@@ -225,15 +216,15 @@ export const FlashDealsBar = ({ onSelectCategory }: FlashDealsBarProps) => {
           >
             <div className="relative w-full h-72 sm:h-80 md:h-[360px] lg:h-[420px] xl:h-[450px] bg-gradient-to-b from-white via-white to-[#2b2d2e] flex items-center justify-center overflow-hidden">
               <img
-                src="/banners/black-friday-solar-offer.webp"
-                alt="Tioga Black Friday 50% OFF Offer - Solar Panels, Hybrid Inverters & Lithium Batteries"
+                src="/products/categories/cat-inverters.png"
+                alt="Solar panels, hybrid inverters and lithium batteries"
                 className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-500"
                 loading="eager"
               />
             </div>
             <div className="bg-[#111714] border-t border-white/10 px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
               <p className="text-xs sm:text-sm md:text-base font-display font-bold text-white leading-snug">
-                Solar Panels, Hybrid Inverters & Lithium Batteries · Up to 50% OFF
+                Solar Panels, Hybrid Inverters & Lithium Batteries · Flash Sale {pctLabel}
               </p>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-red-600 text-white text-xs font-bold group-hover:bg-red-500 transition-colors shrink-0">
                 Shop Solar & Batteries <ArrowRight size={14} />

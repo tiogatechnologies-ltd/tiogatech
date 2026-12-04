@@ -18,6 +18,7 @@ import { useSiteContact, whatsappDigits } from "@/hooks/useSiteContact";
 import { isValidNigerianPhone, toNigerianE164 } from "@/lib/customerWhatsapp";
 import { useSiteSetting, parseServiceAreas } from "@/hooks/useSiteSetting";
 import { usePowerUpState, updatePowerUpState } from "@/hooks/usePowerUp";
+import { useCartPricing } from "@/hooks/useCartPricing";
 import { bestDiscountReward, isRewardActive, prizeForCode, rewardAmountOff, unlockedGifts } from "@/lib/powerUp";
 
 const NG_STATES = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT - Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"];
@@ -43,7 +44,14 @@ const Checkout = () => {
   const { settings: game } = useSiteSetting("gamification");
   const [powerUp] = usePowerUpState();
   const navigate = useNavigate();
-  const { items, count, clear } = useCart();
+  const { count, clear } = useCart();
+  // Every price below (subtotal, order lines, saved order items, WhatsApp text)
+  // uses what the customer pays right now, including any live flash sale.
+  const cartPricing = useCartPricing();
+  const items = useMemo(
+    () => cartPricing.lines.map((l) => ({ ...l, price: l.unitLabel, numericPrice: l.unitPrice })),
+    [cartPricing.lines],
+  );
   const { user, profile, loading: authLoading } = useAuth();
 
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -564,7 +572,7 @@ const Checkout = () => {
       </button>
       {summaryOpen && (
         <div className="lg:hidden border-b border-border bg-muted/30 p-4">
-          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} />
+          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} flashSavings={cartPricing.flashSavings} />
         </div>
       )}
 
@@ -746,14 +754,14 @@ const Checkout = () => {
 
         {/* Right: summary */}
         <aside className="hidden lg:block bg-muted/30 border-l border-border p-8">
-          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} />
+          <OrderSummary items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} discountCode={discountCode} setDiscountCode={setDiscountCode} discount={discount} discountAmount={discountAmount} applyingCode={applyingCode} onApplyDiscount={applyDiscount} showCodeField={discountSettings.show_code_field} gifts={powerUpGifts} flashSavings={cartPricing.flashSavings} />
         </aside>
       </div>
     </div>
   );
 };
 
-const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDiscountCode, discount, discountAmount, applyingCode, onApplyDiscount, showCodeField, gifts }: any) => (
+const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDiscountCode, discount, discountAmount, applyingCode, onApplyDiscount, showCodeField, gifts, flashSavings = 0 }: any) => (
   <div className="space-y-4">
     <ul className="space-y-3">
       {items.map((i: any) => (
@@ -770,7 +778,12 @@ const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDi
             <p className="text-xs font-semibold text-foreground line-clamp-2">{i.name}</p>
             {i.price && <p className="text-[11px] text-muted-foreground mt-0.5">{i.price}</p>}
           </div>
-          <p className="text-xs font-semibold text-foreground shrink-0">{i.numericPrice ? formNGN(i.numericPrice * i.quantity) : i.price || "-"}</p>
+          <div className="shrink-0 text-right">
+            <p className="text-xs font-semibold text-foreground">{i.numericPrice ? formNGN(i.numericPrice * i.quantity) : i.price || "-"}</p>
+            {i.onSale && i.basePrice ? (
+              <p className="text-[10px] text-muted-foreground line-through">{formNGN(i.basePrice * i.quantity)}</p>
+            ) : null}
+          </div>
         </li>
       ))}
     </ul>
@@ -801,6 +814,9 @@ const OrderSummary = ({ items, subtotal, shippingFee, total, discountCode, setDi
       </div>
     )}
     <div className="pt-3 space-y-1.5 text-sm border-t border-border">
+      {flashSavings > 0 && (
+        <div className="flex justify-between"><span className="text-muted-foreground">Flash sale savings</span><span className="font-semibold text-primary">-{formNGN(flashSavings)}</span></div>
+      )}
       <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-semibold text-foreground">{formNGN(subtotal)}</span></div>
       {discountAmount > 0 && (
         <div className="flex justify-between"><span className="text-muted-foreground">Discount ({discount?.code})</span><span className="font-semibold text-primary">-{formNGN(discountAmount)}</span></div>

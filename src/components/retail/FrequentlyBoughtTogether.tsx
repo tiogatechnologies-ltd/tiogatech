@@ -1,4 +1,5 @@
 import { resolveProductImage, handleProductImageError } from "@/lib/productImages";
+import { useFlashPrice } from "@/hooks/useCartPricing";
 import { useState } from "react";
 import { Plus, Check, ShoppingCart, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ interface BundleProps {
 
 export const FrequentlyBoughtTogether = ({ currentProduct, recommendedProducts }: BundleProps) => {
   const { add } = useCart();
+  const flashPrice = useFlashPrice();
   const [selectedIds, setSelectedIds] = useState<string[]>([
     currentProduct.id,
     ...(recommendedProducts.slice(0, 2).map((p) => p.id)),
@@ -30,7 +32,7 @@ export const FrequentlyBoughtTogether = ({ currentProduct, recommendedProducts }
   };
 
   const activeProducts = allBundleProducts.filter((p) => selectedIds.includes(p.id));
-  const rawTotal = activeProducts.reduce((sum, p) => sum + (p.numeric_price || 0), 0);
+  const rawTotal = activeProducts.reduce((sum, p) => sum + (flashPrice(p.numeric_price, p.id) || 0), 0);
   const bundleDiscount = Math.round(rawTotal * 0.08); // 8% bundle savings
   const discountedTotal = rawTotal - bundleDiscount;
 
@@ -98,7 +100,7 @@ export const FrequentlyBoughtTogether = ({ currentProduct, recommendedProducts }
                       {prod.name}
                     </p>
                     <p className="font-mono text-xs font-bold text-primary mt-0.5">
-                      ₦{(prod.numeric_price || 0).toLocaleString()}
+                      ₦{(flashPrice(prod.numeric_price, prod.id) || 0).toLocaleString()}
                     </p>
                     {isPrimary && (
                       <span className="text-[9px] uppercase font-bold text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFlashPrice } from "@/hooks/useCartPricing";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
@@ -25,6 +26,7 @@ export const StillDecidingBar = () => {
   const { pathname } = useLocation();
   const { add, items: cartItems } = useCart();
   const pending = usePendingProducts();
+  const flashPrice = useFlashPrice();
   const [index, setIndex] = useState(0);
 
   // Filter out anything already in the cart
@@ -102,7 +104,7 @@ export const StillDecidingBar = () => {
                 {current.name}
               </span>
               <span className="text-xs sm:text-sm font-display font-extrabold text-primary shrink-0 tabular-nums">
-                {current.priceLabel}
+                {current.numericPrice ? `₦${Math.round(flashPrice(current.numericPrice, current.refId)).toLocaleString("en-NG")}` : current.priceLabel}
               </span>
             </div>
           </div>

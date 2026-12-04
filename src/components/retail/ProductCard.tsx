@@ -19,7 +19,7 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { useProductCompare } from "@/hooks/useProductCompare";
 import { productPath } from "@/lib/productSlug";
 import { resolveProductImage, handleProductImageError, isRepresentativeProductImage, getProductPhotoCaption } from "@/lib/productImages";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, resolvePromoBadge, isBlackFridayProduct } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, resolvePromoBadge, isBlackFridayProduct, flashSalePrice } from "@/lib/promoDisplay";
 import type { RetailProduct } from "@/types/retail";
 import { stockStatusLabel } from "@/lib/productAvailability";
 import { formatRetailPrice } from "@/lib/retailPricing";
@@ -87,20 +87,16 @@ export const ProductCard = ({ product, onQuickView, customBadge, layout = "grid"
   const isSaved = isInWishlist(product.id);
   const isCompared = isInCompare(product.id, product.name);
 
-  // The struck-through price. Uses per-product override when set, otherwise storewide markup
-  const compareAt = resolveCompareAt(
-    product.numeric_price,
-    (product as any).compare_at_price,
-    promos,
-    product.id,
-    product.brand
-  );
-  const pct = savingsPct(product.numeric_price, compareAt);
-  const wasPrice = calcWasPrice(product.numeric_price, compareAt);
-  const savedAmount = calcSavedAmount(product.numeric_price, compareAt);
+  // What the customer pays now (flash sale applied) and the real price to strike
+  // through, which exists only during a live flash sale. The cart stores the real price.
+  const salePrice = flashSalePrice(product.numeric_price, promos, product.id);
+  const compareAt = resolveCompareAt(product.numeric_price, null, promos, product.id);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
   const promoBadge = resolvePromoBadge(product.id, promos, customBadge);
   const isBlackFriday = isBlackFridayProduct(product.category, product.name, promos);
-  const monthlyEst = product.numeric_price ? Math.round(product.numeric_price / 3) : null;
+  const monthlyEst = salePrice ? Math.round(salePrice / 3) : null;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -310,7 +306,7 @@ export const ProductCard = ({ product, onQuickView, customBadge, layout = "grid"
             {/* Price Row: Selling Price & Slashed Was Price */}
             <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
               <p className={`${isCompact ? "text-xs sm:text-base" : isMobileTwoCol ? "text-xs sm:text-lg" : "text-base sm:text-lg"} font-display font-bold text-foreground leading-tight`}>
-                {fmt(product.numeric_price, product.price)}
+                {fmt(salePrice, product.price)}
               </p>
               {wasPrice && (
                 <span className="text-[10px] sm:text-xs text-muted-foreground line-through">

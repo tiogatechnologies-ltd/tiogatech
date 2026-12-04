@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, Star, Shield, Check, Heart, ArrowRight, X, TrendingDown, Tag, SlidersHorizontal } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, isBlackFridayProduct } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, isBlackFridayProduct, flashSalePrice } from "@/lib/promoDisplay";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useProductCompare } from "@/hooks/useProductCompare";
 import { productPath } from "@/lib/productSlug";
@@ -43,10 +43,12 @@ export const QuickViewModal = ({ product, open, onOpenChange }: QuickViewProps) 
   const isSaved = isInWishlist(product.id);
   const isCompared = isInCompare(product.id, product.name);
   const hasPrice = !!(product.numeric_price && product.numeric_price > 0);
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(product.numeric_price, promos, product.id);
   const compareAt = resolveCompareAt(product.numeric_price, (product as any).compare_at_price, promos, product.id, (product as any).brand);
-  const pct = savingsPct(product.numeric_price, compareAt);
-  const wasPrice = calcWasPrice(product.numeric_price, compareAt);
-  const savedAmount = calcSavedAmount(product.numeric_price, compareAt);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
 
   const handleAddToCart = () => {
     add({
@@ -121,7 +123,7 @@ export const QuickViewModal = ({ product, open, onOpenChange }: QuickViewProps) 
 
               <div className="flex items-baseline gap-3 mt-2 flex-wrap">
                 <p className="text-2xl font-display font-bold text-foreground">
-                  {fmt(product.numeric_price, product.price)}
+                  {fmt(salePrice, product.price)}
                 </p>
                 {wasPrice && savedAmount && (
                   <div className="flex items-center gap-1.5">

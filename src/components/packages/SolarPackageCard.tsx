@@ -29,6 +29,7 @@ import {
   wasPrice as calcWasPrice,
   savedAmount as calcSavedAmount,
   resolveCompareAt,
+  flashSalePrice,
 } from "@/lib/promoDisplay";
 import { applianceCategoryIcon } from "@/lib/applianceIcons";
 import {
@@ -69,11 +70,13 @@ export const SolarPackageCard = ({
 
   const isSaved = isInWishlist(pkg.id);
 
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(pkg.total_price, promos, pkg.id);
   const compareAt = resolveCompareAt(pkg.total_price, (pkg as any).compare_at_price, promos, pkg.id);
-  const pct = savingsPct(pkg.total_price, compareAt);
-  const wasPriceVal = calcWasPrice(pkg.total_price, compareAt);
-  const savedAmount = calcSavedAmount(pkg.total_price, compareAt);
-  const monthlyEst = pkg.total_price ? Math.round(pkg.total_price / 3) : null;
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPriceVal = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
+  const monthlyEst = salePrice ? Math.round(salePrice / 3) : null;
 
   const powerSummary = useMemo(() => getPackagePowerSummary(pkg), [pkg]);
   const heavyChecks = useMemo(
@@ -357,7 +360,7 @@ export const SolarPackageCard = ({
           <div className="flex items-start justify-between gap-1.5 mb-1.5 flex-wrap">
             <div className="min-w-0 flex-1">
               <p className="text-base sm:text-lg font-display font-bold text-foreground leading-tight tabular-nums">
-                {fmtPrice(pkg.total_price)}
+                {fmtPrice(salePrice)}
               </p>
               {wasPriceVal && savedAmount && (
                 <div className="flex flex-wrap items-center gap-1 mt-0.5">
@@ -425,7 +428,7 @@ export const SolarPackageCard = ({
               itemType="package"
               itemId={pkg.id}
               itemImage={pkg.image || getSolarPackageImage(pkg)}
-              price={pkg.total_price}
+              price={salePrice}
             />
           </div>
         </div>

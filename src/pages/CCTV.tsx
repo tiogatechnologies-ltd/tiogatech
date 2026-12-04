@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useFlashPrice } from "@/hooks/useCartPricing";
 import { Link } from "react-router-dom";
 import { Camera, Eye, Sun, HardDrive, Check, ShoppingBag, Cpu } from "lucide-react";
 import SiteHeader, { openLeadForm } from "@/components/SiteHeader";
@@ -99,6 +100,7 @@ const resolveImage = (pkg: CctvPackage, idx: number) => {
 };
 
 export const CCTV = () => {
+  const flashPrice = useFlashPrice();
   const { add } = useCart();
   const [packages, setPackages] = useState<CctvPackage[]>(STATIC_FALLBACK);
 
@@ -254,7 +256,7 @@ export const CCTV = () => {
                     <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Complete Installed Package</p>
                     {pkg.price != null ? (
                       <p className="text-2xl font-display font-bold text-foreground">
-                        ₦{Math.round(pkg.price).toLocaleString("en-NG")}
+                        ₦{Math.round(flashPrice(pkg.price, pkg.id) as number).toLocaleString("en-NG")}
                       </p>
                     ) : (
                       <p className="text-sm font-semibold text-primary">Contact for pricing</p>
@@ -313,7 +315,7 @@ export const CCTV = () => {
                         itemType="package"
                         itemId={pkg.id}
                         itemImage={resolveImage(pkg, idx)}
-                        price={pkg.price ?? undefined}
+                        price={flashPrice(pkg.price, pkg.id) ?? undefined}
                         className="w-full text-[11px] py-2.5 rounded-xl"
                       />
                     </div>

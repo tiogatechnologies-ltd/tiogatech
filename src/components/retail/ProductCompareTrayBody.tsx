@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useFlashPrice } from "@/hooks/useCartPricing";
 import {
   SlidersHorizontal,
   X,
@@ -44,6 +45,7 @@ const parsePriceNaira = (price?: string | null): number | null => {
 // lazily by ProductCompareTray only once there is something to actually show
 // (count > 0 or the modal is open) - not on every page view sitewide.
 const ProductCompareTrayBody = () => {
+  const flashPrice = useFlashPrice();
   const {
     compareItems,
     count,
@@ -460,7 +462,7 @@ const ProductCompareTrayBody = () => {
                         </p>
                         <p className="text-[11px] font-mono text-primary font-bold">
                           {prod.numeric_price
-                            ? `₦${prod.numeric_price.toLocaleString("en-NG")}`
+                            ? `₦${Math.round(flashPrice(prod.numeric_price, prod.id) as number).toLocaleString("en-NG")}`
                             : prod.price || "Contact for Price"}
                         </p>
                       </div>

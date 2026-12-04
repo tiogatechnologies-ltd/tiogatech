@@ -14,7 +14,7 @@ import FlexiblePaymentButton from "@/components/FlexiblePaymentButton";
 import bgSmartLockApex from "@/assets/bg-smartlock-apex.jpg";
 import bgSmartLockHotel from "@/assets/bg-smartlock-hotel.jpg";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/seoSchema";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 
 const fmt = (item: SmartLock) =>
   item.price_label?.trim() ||
@@ -32,11 +32,13 @@ const LockCard = ({ lock, i }: { lock: SmartLock; i: number }) => {
   // Strikethrough only appears when a genuine previous price is recorded.
   const { settings: promos } = useSiteSetting("promotions");
   const { settings: features } = useSiteSetting("features");
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(lock.price, promos, lock.id);
   const compareAt = resolveCompareAt(lock.price, (lock as any).compare_at_price, promos, lock.id);
-  const pct = savingsPct(lock.price, compareAt);
-  const wasPriceVal = calcWasPrice(lock.price, compareAt);
-  const savedAmount = calcSavedAmount(lock.price, compareAt);
-  const monthlyEst = lock.price ? Math.round(lock.price / 3) : null;
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPriceVal = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
+  const monthlyEst = salePrice ? Math.round(salePrice / 3) : null;
 
   const handleAdd = (e?: React.MouseEvent) => {
     e?.preventDefault?.();
@@ -193,7 +195,7 @@ const LockCard = ({ lock, i }: { lock: SmartLock; i: number }) => {
             <div className="min-w-0 flex-1">
               {/* Main Price */}
               <p className="text-base sm:text-lg font-display font-bold text-foreground leading-tight">
-                {fmt(lock)}
+                {salePrice && salePrice !== lock.price ? `₦${Math.round(salePrice).toLocaleString("en-NG")}` : fmt(lock)}
               </p>
               {/* Was Price (slashed) */}
               {wasPriceVal && savedAmount && (
@@ -250,7 +252,7 @@ const LockCard = ({ lock, i }: { lock: SmartLock; i: number }) => {
               itemType="lock"
               itemId={lock.id}
               itemImage={lock.image}
-              price={lock.price ?? null}
+              price={salePrice ?? null}
             />
           </div>
         </div>

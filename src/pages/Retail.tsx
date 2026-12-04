@@ -31,7 +31,7 @@ import SEO from "@/components/SEO";
 import { RetailHeroCarousel } from "@/components/retail/RetailHeroCarousel";
 import { BlackFridayDealsRow } from "@/components/retail/BlackFridayDealsRow";
 import { ShopTrendingRows } from "@/components/retail/ShopTrendingRows";
-import { FlashDealsBar, useCountdown } from "@/components/retail/FlashDealsBar";
+import { useCountdown } from "@/components/retail/FlashDealsBar";
 import { resolveCampaignEndsAt } from "@/lib/countdownTicker";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import { RetailFilterSidebar } from "@/components/retail/RetailFilterSidebar";
@@ -47,7 +47,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useSiteSetting, invalidateSettingsCache } from "@/hooks/useSiteSetting";
-import { ensurePrizeCodes } from "@/lib/powerUpAdmin";
+import StorefrontAdminBar from "@/components/admin/StorefrontAdminBar";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Clock, Eye, EyeOff, Settings } from "lucide-react";
@@ -206,87 +206,6 @@ export const Retail = () => {
   const { isAdmin } = useAuth();
   const flashEndsAt = resolveCampaignEndsAt((flashDealContent as any)?.ends_at);
   const bfCountdown = useCountdown(flashEndsAt);
-  const [savingAdminToggle, setSavingAdminToggle] = useState(false);
-  const [hideAdminBar, setHideAdminBar] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return localStorage.getItem("tioga_hide_retail_admin_bar") === "1";
-    } catch {
-      return false;
-    }
-  });
-
-  const setAdminBarHidden = (hidden: boolean) => {
-    setHideAdminBar(hidden);
-    try {
-      if (hidden) {
-        localStorage.setItem("tioga_hide_retail_admin_bar", "1");
-      } else {
-        localStorage.removeItem("tioga_hide_retail_admin_bar");
-      }
-    } catch {}
-  };
-
-  const toggleRetailSection = async (patch: Record<string, boolean>) => {
-    setSavingAdminToggle(true);
-    const nextValue = { ...promos, ...patch };
-    const { error } = await supabase.from("site_settings").upsert(
-      { key: "promotions", value: nextValue as any, updated_at: new Date().toISOString() },
-      { onConflict: "key" }
-    );
-    setSavingAdminToggle(false);
-    if (error) {
-      toast.error("Failed to update section visibility", { description: error.message });
-      return;
-    }
-    invalidateSettingsCache();
-    toast.success("Storefront visibility updated");
-  };
-
-  // Spin & Win master switch. Stored in site_settings, so it affects every
-  // visitor. Turning it on first creates any missing prize codes so wins can be redeemed.
-  const toggleGamification = async () => {
-    setSavingAdminToggle(true);
-    const nextEnabled = !gamification?.enabled;
-    if (nextEnabled) {
-      const { created, error: codeError } = await ensurePrizeCodes(gamification.prizes);
-      if (codeError) {
-        setSavingAdminToggle(false);
-        toast.error("Could not create the Spin & Win prize codes", { description: codeError });
-        return;
-      }
-      if (created.length) toast.success(`Created prize codes: ${created.join(", ")}`);
-    }
-    const { error } = await supabase.from("site_settings").upsert(
-      { key: "gamification", value: { ...gamification, enabled: nextEnabled } as any, updated_at: new Date().toISOString() },
-      { onConflict: "key" }
-    );
-    setSavingAdminToggle(false);
-    if (error) {
-      toast.error("Failed to update Spin & Win", { description: error.message });
-      return;
-    }
-    invalidateSettingsCache();
-    toast.success(nextEnabled ? "Spin & Win is on" : "Spin & Win is off");
-  };
-
-  const toggleEasyFlex = async () => {
-    setSavingAdminToggle(true);
-    const nextEnabled = !(features?.flexible_payment_enabled !== false);
-    const nextValue = { ...features, flexible_payment_enabled: nextEnabled };
-    const { error } = await supabase.from("site_settings").upsert(
-      { key: "features", value: nextValue as any, updated_at: new Date().toISOString() },
-      { onConflict: "key" }
-    );
-    setSavingAdminToggle(false);
-    if (error) {
-      toast.error("Failed to update Easy Flex setting", { description: error.message });
-      return;
-    }
-    invalidateSettingsCache();
-    toast.success(nextEnabled ? "Easy Flex payment enabled" : "Easy Flex payment hidden");
-  };
-
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(24);
@@ -454,160 +373,8 @@ export const Retail = () => {
 
       <main className="flex-1 section-padding py-4 sm:py-8 pt-[72px] sm:pt-[84px]">
         <div className="section-container-wide px-3 sm:px-6">
-          {/* Admin Quick Section Visibility Toolbar (only visible to logged-in Admins) */}
-          {isAdmin && (
-            hideAdminBar ? (
-              <div className="mb-3 flex justify-end">
-                <button
-                  type="button"
-                  data-testid="admin-retail-show-bar-btn"
-                  onClick={() => setAdminBarHidden(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card border border-border hover:border-primary/40 text-[11px] font-semibold text-muted-foreground hover:text-foreground shadow-xs transition-all"
-                >
-                  <Settings size={13} className="text-primary" />
-                  <span>Show Admin Controls</span>
-                </button>
-              </div>
-            ) : (
-              <div
-                data-testid="admin-retail-visibility-bar"
-                className="mb-4 sm:mb-6 p-3.5 sm:p-4 rounded-2xl bg-card border-2 border-primary/35 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-start sm:items-center justify-between w-full lg:w-auto gap-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0">
-                      <Settings size={16} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-display font-bold uppercase tracking-wider text-foreground">
-                          Admin Section Controls
-                        </span>
-                        <Link
-                          to="/admin/retail-promotions"
-                          className="text-[11px] font-semibold text-primary hover:underline"
-                        >
-                          Open Full Promo Settings →
-                        </Link>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Click any section below to show or hide it immediately on the live storefront.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="admin-retail-hide-bar-btn"
-                    onClick={() => setAdminBarHidden(true)}
-                    title="Hide Admin Controls on Retail Page"
-                    className="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-muted hover:bg-muted/80 text-[11px] font-semibold text-muted-foreground hover:text-foreground shrink-0"
-                  >
-                    <X size={13} />
-                    <span>Hide</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  {[
-                    { key: "show_hero_banner", label: "Hero Banner", active: promos?.show_hero_banner !== false },
-                    { key: "show_flash_deals_bar", label: "Flash Deals Card", active: promos?.show_flash_deals_bar !== false },
-                    { key: "show_flash_deal_cards", label: "Dual Promo Cards", active: promos?.show_flash_deal_cards !== false },
-                    { key: "show_black_friday_badges", label: "Black Friday Badges", active: promos?.show_black_friday_badges !== false },
-                    { key: "show_compare_at_price", label: "% OFF Prices", active: promos?.show_compare_at_price !== false },
-                    { key: "show_value_props_bar", label: "Value Props Bar", active: promos?.show_value_props_bar !== false },
-                    { key: "show_category_showcase", label: "Category Grid", active: promos?.show_category_showcase !== false },
-                  ].map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      disabled={savingAdminToggle}
-                      onClick={() => toggleRetailSection({ [item.key]: !item.active })}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
-                        item.active
-                          ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                          : "bg-muted/60 border-border text-muted-foreground"
-                      }`}
-                    >
-                      {item.active ? <Eye size={12} /> : <EyeOff size={12} />}
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    data-testid="admin-toggle-gamification"
-                    disabled={savingAdminToggle}
-                    onClick={toggleGamification}
-                    title="Spin & Win: prize wheel, rewards wallet and cart progress meter"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
-                      gamification?.enabled
-                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                        : "bg-muted/60 border-border text-muted-foreground"
-                    }`}
-                  >
-                    {gamification?.enabled ? <Eye size={12} /> : <EyeOff size={12} />}
-                    <span>Spin &amp; Win</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="admin-toggle-easy-flex"
-                    disabled={savingAdminToggle}
-                    onClick={toggleEasyFlex}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
-                      features?.flexible_payment_enabled !== false
-                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                        : "bg-muted/60 border-border text-muted-foreground"
-                    }`}
-                  >
-                    {features?.flexible_payment_enabled !== false ? <Eye size={12} /> : <EyeOff size={12} />}
-                    <span>Easy Flex</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingAdminToggle}
-                    onClick={() =>
-                      toggleRetailSection({
-                        show_hero_banner: false,
-                        show_flash_deals_bar: false,
-                        show_black_friday_badges: false,
-                        show_compare_at_price: false,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-destructive/10 hover:bg-destructive/20 text-destructive border border-destructive/30 transition-all"
-                  >
-                    <EyeOff size={12} />
-                    <span>Hide All Promos</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingAdminToggle}
-                    onClick={() =>
-                      toggleRetailSection({
-                        show_hero_banner: true,
-                        show_flash_deals_bar: true,
-                        show_flash_deal_cards: true,
-                        show_black_friday_badges: true,
-                        show_compare_at_price: true,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all"
-                  >
-                    <Eye size={12} />
-                    <span>Show All Promos</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="admin-retail-hide-bar-desktop-btn"
-                    onClick={() => setAdminBarHidden(true)}
-                    title="Hide Admin Controls on Retail Page"
-                    className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-muted hover:bg-muted/80 text-[11px] font-semibold text-muted-foreground hover:text-foreground border border-border transition-all"
-                  >
-                    <X size={12} />
-                    <span>Hide Bar</span>
-                  </button>
-                </div>
-              </div>
-            )
-          )}
+          {/* Admin Section Controls (admins only), shared with the Packages page */}
+          <StorefrontAdminBar page="retail" />
 
           {/* Hero Carousel */}
           <RetailHeroCarousel
@@ -628,10 +395,7 @@ export const Retail = () => {
             }
           />
 
-          {/* Flash Deals Urgency Bar */}
-          <FlashDealsBar
-            onSelectCategory={(cat) => handleCategorySelect(cat, true)}
-          />
+          {/* The Flash Sale is shown as the first slide of the hero carousel above. */}
 
           {/* Quick Value Props Bar */}
           {promos?.show_value_props_bar !== false && (

@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
+import { useFlashPrice } from "@/hooks/useCartPricing";
 import { Link } from "react-router-dom";
 import { Heart, ShoppingBag, ArrowLeft, Trash2, ShoppingCart, ArrowRight, Loader2 } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
@@ -17,6 +18,7 @@ import type { RetailProduct } from "@/types/retail";
 import { toast } from "sonner";
 
 export const Wishlist = () => {
+  const flashPrice = useFlashPrice();
   const { wishlistIds, toggleWishlist, clearWishlist, count } = useWishlist();
   const { add } = useCart();
   const [allProducts, setAllProducts] = useState<RetailProduct[]>([]);
@@ -225,7 +227,7 @@ export const Wishlist = () => {
                       {product.name}
                     </Link>
                     <p className="font-display font-extrabold text-base text-foreground mt-2">
-                      {product.numeric_price ? `₦${product.numeric_price.toLocaleString("en-NG")}` : product.price || "Price on Request"}
+                      {product.numeric_price ? `₦${Math.round(flashPrice(product.numeric_price, product.id) as number).toLocaleString("en-NG")}` : product.price || "Price on Request"}
                     </p>
                   </div>
 

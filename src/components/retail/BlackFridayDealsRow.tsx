@@ -9,10 +9,13 @@ import {
   resolveRealCompareAt,
   savingsPct,
   wasPrice as calcWasPrice,
+  flashSalePrice,
+  isFlashSaleLive,
+  flashSaleRange,
 } from "@/lib/promoDisplay";
 import { resolveProductImage, handleProductImageError } from "@/lib/productImages";
 import { productPath } from "@/lib/productSlug";
-import { resolveCampaignEndsAt, useSharedCountdown } from "@/lib/countdownTicker";
+import { useSharedCountdown } from "@/lib/countdownTicker";
 
 interface BlackFridayDealsRowProps {
   products: RetailProduct[];
@@ -37,7 +40,10 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
   const { content: flashDeal } = useLandingContent("flash_deal");
   const { isInWishlist, toggleWishlist } = useWishlist();
 
-  const endsAt = resolveCampaignEndsAt((flashDeal as any)?.ends_at);
+  // Flash Sale row: real 5-10% discounts, counting down to the sale end set in admin.
+  const flashLive = isFlashSaleLive(promos);
+  const { min: saleMin, max: saleMax } = flashSaleRange(promos);
+  const endsAt = promos?.flash_sale_ends_at || null;
   const countdown = useSharedCountdown(endsAt);
 
   const dealCards = useMemo(() => {
@@ -68,15 +74,17 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
         p.id,
         p.brand,
       );
-      const was = calcWasPrice(price, realCompareAt);
-      const pct = savingsPct(price, realCompareAt);
+      // Live flash sale only: customers pay salePrice, the real price is struck through.
+      const salePrice = flashSalePrice(price, promos, p.id);
+      const was = calcWasPrice(salePrice, realCompareAt);
+      const pct = savingsPct(salePrice, realCompareAt);
       if (!was || !pct) return null;
 
       const isLimited =
         Boolean((p as any).stock_quantity && (p as any).stock_quantity <= 5) ||
         pct >= 20;
 
-      return { product: p, price, was, pct, isLimited };
+      return { product: p, price: salePrice, was, pct, isLimited };
     };
 
     // 1. Admin curated list first
@@ -115,9 +123,8 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
   }, [products, promos]);
 
   if (
-    !countdown.active ||
-    promos?.show_black_friday_badges === false ||
-    (flashDeal && (flashDeal as any).is_active === false) ||
+    !flashLive ||
+    promos?.show_flash_deals_bar === false ||
     dealCards.length === 0
   ) {
     return null;
@@ -133,17 +140,17 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
 
   return (
     <section
-      aria-label="Black Friday Flash Deals"
+      aria-label="Flash Sale deals"
       data-testid="black-friday-deals-row"
       className="mb-8"
     >
       <div className="flex items-center justify-between gap-3 mb-3">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-primary">
-            Black Friday Deals · 23–29 Nov 2026
+            Flash Sale · {saleMin === saleMax ? `${saleMin}%` : `${saleMin}-${saleMax}%`} off real prices
           </p>
           <h2 className="text-base sm:text-lg font-display font-bold text-foreground leading-tight">
-            Flash Deal Drops Ending Soon
+            {countdown.active ? "Flash Sale deals, ending soon" : "Flash Sale deals"}
           </h2>
         </div>
 
@@ -226,6 +233,7 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
               </div>
 
               {/* Floating 4-Box Mini Countdown Strip overlapping lower image edge (Intavalto style) */}
+              {countdown.active && (
               <div
                 role="timer"
                 aria-live="off"
@@ -247,6 +255,7 @@ export const BlackFridayDealsRow = ({ products, onSelectProduct }: BlackFridayDe
                   </div>
                 ))}
               </div>
+              )}
 
               {/* Product Title & Honest Pricing */}
               <div className="p-3 pt-2.5 flex flex-col flex-1 text-center">

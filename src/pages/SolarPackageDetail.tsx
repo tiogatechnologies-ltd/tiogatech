@@ -20,7 +20,7 @@ import { useSolarPackages, type SolarPackage, getSolarPackageImage } from "@/hoo
 import { openLeadForm } from "@/components/SiteHeader";
 import { toast } from "sonner";
 import { breadcrumbJsonLd, SITE_URL } from "@/lib/seoSchema";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
@@ -147,10 +147,12 @@ export const SolarPackageDetail = () => {
   }
 
   // Strikethrough only appears when a genuine previous price is recorded.
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(pkg.total_price, promos, pkg.id);
   const compareAt = resolveCompareAt(pkg.total_price, (pkg as any).compare_at_price, promos, pkg.id);
-  const pct = savingsPct(pkg.total_price, compareAt);
-  const wasPrice = calcWasPrice(pkg.total_price, compareAt);
-  const savedAmount = calcSavedAmount(pkg.total_price, compareAt);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
   const batteryLabel = pkg.battery_type === "lithium" ? "Lithium LiFePO₄" : pkg.battery_type === "high_voltage" ? "High Voltage" : "Tubular / Gel";
 
   const jsonLd = [
@@ -180,7 +182,7 @@ export const SolarPackageDetail = () => {
     <div className="min-h-screen flex flex-col bg-background">
       <SEO
         title={`Solar Package #${pkg.package_number} - ${pkg.inverter} | Tioga Technologies`}
-        description={`Pre-engineered ${pkg.inverter} solar system (${batteryLabel}) with ${pkg.solar_panels}. Powers: ${pkg.appliances}. Installed in 48 hours. Price: ${fmtN(pkg.total_price)}.`}
+        description={`Pre-engineered ${pkg.inverter} solar system (${batteryLabel}) with ${pkg.solar_panels}. Powers: ${pkg.appliances}. Installed in 48 hours. Price: ${fmtN(salePrice)}.`}
         path={`/packages/solar/${pkg.id}`}
         image={pkg.image}
         jsonLd={jsonLd}
@@ -297,7 +299,7 @@ export const SolarPackageDetail = () => {
                 </p>
                 <div className="flex flex-col sm:flex-row sm:items-end gap-1.5 sm:gap-4 mb-2">
                   <span className="text-3xl sm:text-4xl font-display font-bold text-foreground leading-tight">
-                    {pkg.total_price != null ? fmtN(pkg.total_price) : "-"}
+                    {pkg.total_price != null ? fmtN(salePrice) : "-"}
                   </span>
                   {wasPrice && savedAmount && pct ? (
                     <div className="flex flex-wrap sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0 pb-0.5 sm:pb-1">
@@ -378,7 +380,7 @@ export const SolarPackageDetail = () => {
                   itemType="package"
                   itemId={pkg.id}
                   itemImage={pkg.image || getSolarPackageImage(pkg)}
-                  price={pkg.total_price}
+                  price={salePrice}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <Link
@@ -398,7 +400,7 @@ export const SolarPackageDetail = () => {
 
               {/* WhatsApp */}
               <a
-                href={whatsappLink(contact, `Hi Tioga, I'm interested in Solar Package #${pkg.package_number} - ${pkg.inverter} (${fmtN(pkg.total_price)}). Please share installation timeline.`)}
+                href={whatsappLink(contact, `Hi Tioga, I'm interested in Solar Package #${pkg.package_number} - ${pkg.inverter} (${fmtN(salePrice)}). Please share installation timeline.`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400 hover:underline"
@@ -458,7 +460,7 @@ export const SolarPackageDetail = () => {
                           Equipment Package Total
                         </td>
                         <td className="py-4 px-4 text-right font-display font-extrabold text-base sm:text-lg text-primary whitespace-nowrap">
-                          {fmtN(pkg.total_price)}
+                          {fmtN(salePrice)}
                         </td>
                         <td className="py-4 px-4"></td>
                       </tr>
@@ -521,7 +523,7 @@ export const SolarPackageDetail = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                   {[
                     { label: "Individual Retail Total", value: fmtN(wasPrice), muted: true },
-                    { label: "Bundle Price", value: fmtN(pkg.total_price), highlight: true },
+                    { label: "Bundle Price", value: fmtN(salePrice), highlight: true },
                     { label: "You Save", value: `${fmtN(savedAmount)} (${pct}%)`, green: true },
                   ].map(({ label, value, muted, highlight, green }) => (
                     <div key={label} className={`p-3 rounded-xl text-center ${highlight ? "bg-primary text-primary-foreground" : "bg-card border border-border"}`}>
@@ -566,7 +568,7 @@ export const SolarPackageDetail = () => {
                   itemType="package"
                   itemId={pkg.id}
                   itemImage={pkg.image || getSolarPackageImage(pkg)}
-                  price={pkg.total_price}
+                  price={salePrice}
                 />
               </div>
             </div>
@@ -691,7 +693,7 @@ export const SolarPackageDetail = () => {
         refId={pkg.id}
         name={pkg.name ? `${pkg.name} (${pkg.brand})` : `Solar Package #${pkg.package_number} - ${pkg.inverter}`}
         image={pkg.image || getSolarPackageImage(pkg)}
-        priceLabel={fmtN(pkg.total_price)}
+        priceLabel={fmtN(salePrice)}
         numericPrice={pkg.total_price}
         inCart={isPackageInCart}
         onAddToCart={handleAdd}

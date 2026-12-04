@@ -18,7 +18,7 @@ import { useSmartLocks, type SmartLock } from "@/hooks/useSmartLocks";
 import { openLeadForm } from "@/components/SiteHeader";
 import { toast } from "sonner";
 import { breadcrumbJsonLd, SITE_URL } from "@/lib/seoSchema";
-import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt } from "@/lib/promoDisplay";
+import { savingsPct, wasPrice as calcWasPrice, savedAmount as calcSavedAmount, resolveCompareAt, flashSalePrice } from "@/lib/promoDisplay";
 import { useSiteContact, whatsappLink } from "@/hooks/useSiteContact";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
 
@@ -134,10 +134,12 @@ export const SmartLockDetail = () => {
     );
   }
 
+  // Flash sale price (real price when no sale). The cart stores the real price.
+  const salePrice = flashSalePrice(lock.price, promos, lock.id);
   const compareAt = resolveCompareAt(lock.price, (lock as any).compare_at_price, promos, lock.id);
-  const pct = savingsPct(lock.price, compareAt);
-  const wasPrice = calcWasPrice(lock.price, compareAt);
-  const savedAmount = calcSavedAmount(lock.price, compareAt);
+  const pct = savingsPct(salePrice, compareAt);
+  const wasPrice = calcWasPrice(salePrice, compareAt);
+  const savedAmount = calcSavedAmount(salePrice, compareAt);
   const categoryLabel = lock.category === "hotel" ? "Hotel Ecosystem" : lock.category === "accessory" ? "Smart Lock Accessory" : `${lock.series}`;
 
   const jsonLd = [
@@ -271,7 +273,7 @@ export const SmartLockDetail = () => {
                 <div className="flex flex-col sm:flex-row sm:items-end gap-1.5 sm:gap-4 mb-2">
                   <span className="text-3xl sm:text-4xl font-display font-bold text-foreground leading-tight">
                     {lock.price ? (
-                      <AnimatedCounter target={lock.price} prefix="₦" />
+                      <AnimatedCounter target={salePrice ?? lock.price} prefix="₦" />
                     ) : (
                       fmtLock(lock)
                     )}
@@ -322,7 +324,7 @@ export const SmartLockDetail = () => {
                     itemType="lock"
                     itemId={lock.id}
                     itemImage={lock.image}
-                    price={lock.price}
+                    price={salePrice ?? lock.price}
                   />
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -449,7 +451,7 @@ export const SmartLockDetail = () => {
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground truncate">{lock.series}</p>
-            <p className="font-display font-bold text-foreground text-base leading-none truncate">{fmtLock(lock)}</p>
+            <p className="font-display font-bold text-foreground text-base leading-none truncate">{salePrice && salePrice !== lock.price ? `₦${Math.round(salePrice).toLocaleString("en-NG")}` : fmtLock(lock)}</p>
           </div>
           <button onClick={handleAdd} className={`px-5 py-3 rounded-2xl border-2 text-sm font-bold transition-all shrink-0 ${addedAnim ? "border-emerald-500 bg-emerald-500 text-white" : "border-primary text-primary hover:bg-primary hover:text-primary-foreground"}`}>
             {addedAnim ? "Added ✓" : "Cart"}

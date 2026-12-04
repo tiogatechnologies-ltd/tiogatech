@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useSiteSetting } from "@/hooks/useSiteSetting";
+import { flashSalePrice, type CompareAtOptions } from "@/lib/promoDisplay";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Clock, Flame, ShoppingBag, Trash2 } from "lucide-react";
 import type { RetailProduct } from "@/types/retail";
@@ -7,9 +9,10 @@ import { getShopperTrail, saveShopperTrail } from "@/lib/shopperIntelligence";
 import { matchesSlug, productPath } from "@/lib/productSlug";
 import { resolveProductImage, handleProductImageError } from "@/lib/productImages";
 
-const fmtNaira = (p: RetailProduct) => {
+// Shows what a shopper pays now (flash sale applied when one is live).
+const fmtNaira = (p: RetailProduct, promos?: CompareAtOptions) => {
   if (p.numeric_price && p.numeric_price > 0) {
-    return `₦${Math.round(p.numeric_price).toLocaleString("en-NG")}`;
+    return `₦${Math.round(flashSalePrice(p.numeric_price, promos, p.id)).toLocaleString("en-NG")}`;
   }
   return p.price || "Price on request";
 };
@@ -70,6 +73,7 @@ export const RecentlyViewedRow = ({
   products: RetailProduct[];
   excludeProductId?: string;
 }) => {
+  const { settings: promos } = useSiteSetting("promotions");
   const [clearedVersion, setClearedVersion] = useState(0);
 
   const items = useMemo(() => {
@@ -88,13 +92,13 @@ export const RecentlyViewedRow = ({
         name: found.name,
         image: resolveProductImage(found.image_url, found.category, found.name),
         href: productPath(found),
-        priceLabel: fmtNaira(found),
+        priceLabel: fmtNaira(found, promos),
         meta: found.category,
       });
       if (out.length >= 10) break;
     }
     return out;
-  }, [products, excludeProductId, clearedVersion]);
+  }, [products, excludeProductId, clearedVersion, promos]);
 
   if (items.length === 0) return null;
 
@@ -144,6 +148,7 @@ type ActivityTab = "trending" | "recent" | "purchased";
  * - "Recently Purchased": Verified real orders from `get_recent_purchases` (never invented orders).
  */
 export const ShopTrendingRows = ({ products }: { products: RetailProduct[] }) => {
+  const { settings: promos } = useSiteSetting("promotions");
   const { data: trendingRows = [] } = useTrendingProducts(products.length > 0);
   const { data: recentPurchases = [] } = useRecentPurchases(products.length > 0);
   const [activeTab, setActiveTab] = useState<ActivityTab>("trending");
@@ -164,7 +169,7 @@ export const ShopTrendingRows = ({ products }: { products: RetailProduct[] }) =>
         name: prod.name,
         image: resolveProductImage(prod.image_url, prod.category, prod.name),
         href: productPath(prod),
-        priceLabel: fmtNaira(prod),
+        priceLabel: fmtNaira(prod, promos),
         meta:
           row.view_count >= 5
             ? `${row.view_count} shoppers viewed this week`
@@ -192,12 +197,12 @@ export const ShopTrendingRows = ({ products }: { products: RetailProduct[] }) =>
         name: prod.name,
         image: resolveProductImage(prod.image_url, prod.category, prod.name),
         href: productPath(prod),
-        priceLabel: fmtNaira(prod),
+        priceLabel: fmtNaira(prod, promos),
         meta: `Popular · ${prod.brand || prod.category}`,
       });
     }
     return matched;
-  }, [trendingRows, products]);
+  }, [trendingRows, products, promos]);
 
   const recentlyViewedItems = useMemo<StripCardItem[]>(() => {
     void clearedVersion;
@@ -213,13 +218,13 @@ export const ShopTrendingRows = ({ products }: { products: RetailProduct[] }) =>
         name: found.name,
         image: resolveProductImage(found.image_url, found.category, found.name),
         href: productPath(found),
-        priceLabel: fmtNaira(found),
+        priceLabel: fmtNaira(found, promos),
         meta: "Viewed by you",
       });
       if (out.length >= 10) break;
     }
     return out;
-  }, [products, clearedVersion]);
+  }, [products, clearedVersion, promos]);
 
   const justPurchasedItems = useMemo<StripCardItem[]>(() => {
     if (recentPurchases.length < 3) return [];
@@ -247,13 +252,13 @@ export const ShopTrendingRows = ({ products }: { products: RetailProduct[] }) =>
           : p.product_slug
             ? `/product/${p.product_slug}`
             : "/retail",
-        priceLabel: catalogMatch ? fmtNaira(catalogMatch) : undefined,
+        priceLabel: catalogMatch ? fmtNaira(catalogMatch, promos) : undefined,
         meta: `Verified order · ${p.state}`,
       });
       if (out.length >= 10) break;
     }
     return out;
-  }, [recentPurchases, products]);
+  }, [recentPurchases, products, promos]);
 
   if (!products.length) return null;
 

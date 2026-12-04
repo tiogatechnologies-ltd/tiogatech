@@ -22,7 +22,11 @@ const appendBuildVersionToHtmlAssets = () => ({
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
-    port: 8080,
+    // Tioga's own dev port. 8080 is used by another local project (siliconedgec),
+    // which made this site silently start on a random port. strictPort makes it
+    // stop with a clear error instead of moving if 8090 is ever busy.
+    port: 8090,
+    strictPort: true,
     hmr: {
       overlay: false,
     },
