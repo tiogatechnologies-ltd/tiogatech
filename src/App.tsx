@@ -42,7 +42,6 @@ const ShopPowerUp = () => {
 };
 const EnergyCalculatorDialog = lazy(() => import("@/components/EnergyCalculatorDialog"));
 const WaitlistDialog = lazy(() => import("@/components/WaitlistDialog"));
-const FeatureHighlightPopup = lazy(() => import("@/components/FeatureHighlightPopup"));
 
 const About = lazy(() => import("./pages/About.tsx"));
 const AdsLanding = lazy(() => import("./pages/AdsLanding.tsx"));
@@ -354,7 +353,6 @@ const App = () => (
               <Suspense fallback={null}>
                 <EnergyCalculatorDialog />
                 <WaitlistDialog />
-                <FeatureHighlightPopup />
                 <CartDrawer />
                 <ProductCompareTray />
                 <StillDecidingBar />
