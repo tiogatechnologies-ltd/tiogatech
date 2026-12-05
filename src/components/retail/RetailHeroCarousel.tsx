@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLandingContent } from "@/hooks/useLandingContent";
 import { useSiteSetting } from "@/hooks/useSiteSetting";
@@ -471,34 +471,24 @@ export const RetailHeroCarousel = ({ productCount = 0, onSelectCategory }: Retai
                 transition={{ duration: 0.28, ease: "easeOut" }}
                 className="space-y-3.5"
               >
-                {/* Eyebrow Squared Label (NO pills) */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  {slide.id === FLASH_SALE_SLIDE_ID ? (
-                    <>
+                {/* Eyebrow Squared Label (NO pills). The flash sale slide has none: its headline already says "Flash Sale: X% off." */}
+                {slide.id !== FLASH_SALE_SLIDE_ID && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {showBfBadges && (
                       <span
-                        data-testid="hero-flash-sale-badge"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-red-600 text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest shadow-xs"
+                        data-testid="hero-black-friday-badge"
+                        className="inline-flex items-center px-3 py-1 rounded-md bg-[#16a34a] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest shadow-xs"
                       >
-                        <Zap size={11} className="fill-current" /> Flash Sale
+                        BLACK FRIDAY
                       </span>
+                    )}
+                    {slide.badge && (!showBfBadges || !slide.badge.toLowerCase().includes("black friday")) && (
                       <span className="text-[11px] font-semibold tracking-wider text-neutral-300 uppercase">
-                        · {flashPctLabel} off real prices
+                        {showBfBadges ? `· ${slide.badge}` : slide.badge}
                       </span>
-                    </>
-                  ) : showBfBadges && (
-                    <span
-                      data-testid="hero-black-friday-badge"
-                      className="inline-flex items-center px-3 py-1 rounded-md bg-[#16a34a] text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest shadow-xs"
-                    >
-                      BLACK FRIDAY
-                    </span>
-                  )}
-                  {slide.id !== FLASH_SALE_SLIDE_ID && slide.badge && (!showBfBadges || !slide.badge.toLowerCase().includes("black friday")) && (
-                    <span className="text-[11px] font-semibold tracking-wider text-neutral-300 uppercase">
-                      {showBfBadges ? `· ${slide.badge}` : slide.badge}
-                    </span>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Headline with crisp emerald accent on Black Friday flagship */}
                 <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-display font-extrabold leading-[1.12] tracking-tight text-white">
