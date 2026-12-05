@@ -1,17 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Supabase client double: a signed-in session whose role we control.
-const state = { userId: "user-1" as string | null, isAdmin: false };
+const state = { userId: "user-1" as string | null, isAdmin: false, role: "admin" };
 type InvokeOpts = { body?: { source?: string } };
 const invoke = vi.fn(async (_name: string, _opts?: InvokeOpts) => ({ data: null, error: null }));
-const rpc = vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: state.isAdmin, error: null }));
+// Reads of the signed-in user's own user_roles rows (what RLS allows in the browser).
+const roleReads = vi.fn((_userId: string) => ({ data: state.isAdmin ? [{ role: state.role }] : [{ role: "customer" }], error: null }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: async () => ({ data: { session: state.userId ? { user: { id: state.userId } } : null } }) },
-    rpc: (fn: string, args: Record<string, unknown>) => rpc(fn, args),
     functions: { invoke: (name: string, opts?: InvokeOpts) => invoke(name, opts) },
-    from: () => ({ insert: async () => ({ error: null }) }),
+    from: (table: string) => ({
+      insert: async () => ({ error: null }),
+      select: () => ({
+        eq: async (_col: string, userId: string) => (table === "user_roles" ? roleReads(userId) : { data: [], error: null }),
+      }),
+    }),
   },
 }));
 vi.mock("@/lib/tracking", () => ({ trackConversion: vi.fn() }));
@@ -32,10 +37,11 @@ describe("shopper browse alerts skip admins", () => {
     localStorage.clear();
     sessionStorage.clear();
     invoke.mockClear();
-    rpc.mockClear();
+    roleReads.mockClear();
     resetAdminCheckForTests();
     state.userId = "user-1";
     state.isAdmin = false;
+    state.role = "admin";
   });
 
   it("emails the sales team when a signed-in customer opens /retail", async () => {
@@ -61,7 +67,16 @@ describe("shopper browse alerts skip admins", () => {
     await identifyShopper({ user_id: "user-1", email: "admin@example.com" });
     await recordRetailBrowse();
     expect(browseAlerts()).toHaveLength(0);
-    expect(rpc).toHaveBeenCalledWith("has_role", { _user_id: "user-1", _role: "admin" });
+    expect(roleReads).toHaveBeenCalledWith("user-1");
+  });
+
+  it("treats staff accounts as team too", async () => {
+    state.isAdmin = true;
+    state.role = "staff";
+    await identifyShopper({ user_id: "user-1", email: "staff@example.com" });
+    await recordRetailBrowse();
+    await syncCartToShopperTrail([{ name: "Battery", quantity: 1, numericPrice: 300000 }]);
+    expect(browseAlerts()).toHaveLength(0);
   });
 
   it("still skips an admin who browses signed out on their own device", async () => {

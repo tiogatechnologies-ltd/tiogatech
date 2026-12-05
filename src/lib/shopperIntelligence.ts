@@ -18,7 +18,7 @@ export interface ShopperIdentity {
   full_name?: string;
   phone?: string;
   location?: string;
-  /** True when this browser's signed-in user is an admin (set from AuthContext roles). */
+  /** True when this browser's signed-in user is on our team, admin or staff (set from AuthContext roles). */
   is_admin?: boolean;
 }
 
@@ -97,11 +97,15 @@ function hasSentAlert(alertKey: string): boolean {
 
 /**
  * The browse alerts below (retail visit, multi-product view, cart activity) are for
- * real shoppers: customers, engineers and affiliates. An admin browsing the store
- * must not email the sales team. Checks the flag remembered on this device (so an
- * admin browsing signed-out is still skipped) and, failing that, the live session's
- * role via `has_role`, so it works before AuthContext has finished loading roles.
+ * real shoppers: customers, engineers and affiliates. Our own team (admin or staff)
+ * browsing the store must not email the sales team. Checks the flag remembered on
+ * this device (so a team member browsing signed-out is still skipped) and, failing
+ * that, the live session's own `user_roles` rows, so it works on the first page load
+ * before AuthContext has finished. (`public.has_role` is not executable by signed-in
+ * users, so it cannot be used from the browser.) notify-new-lead also skips these
+ * alerts server-side for team accounts.
  */
+const TEAM_ROLES = ["admin", "staff"];
 let adminCheck: { userId: string; result: Promise<boolean> } | null = null;
 
 export async function isAdminBrowsing(trail: ShopperTrail = getShopperTrail()): Promise<boolean> {
@@ -113,8 +117,8 @@ export async function isAdminBrowsing(trail: ShopperTrail = getShopperTrail()): 
     if (adminCheck?.userId !== userId) {
       adminCheck = {
         userId,
-        result: Promise.resolve(supabase.rpc("has_role", { _user_id: userId, _role: "admin" })).then(
-          ({ data: isAdmin }) => isAdmin === true,
+        result: Promise.resolve(supabase.from("user_roles").select("role").eq("user_id", userId)).then(
+          ({ data: rows }) => (rows ?? []).some((r: { role?: string }) => TEAM_ROLES.includes(String(r.role))),
           () => false,
         ),
       };

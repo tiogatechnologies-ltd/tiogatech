@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { sendMail } from "../_shared/mailer.ts";
-import { requireServiceOrStaff, escapeHtml } from "../_shared/auth.ts";
+import { requireServiceOrStaff, escapeHtml, isInternalTeam } from "../_shared/auth.ts";
 import { toInternationalDigits } from "../_shared/phone.ts";
 
 const corsHeaders = {
@@ -35,6 +35,10 @@ const SOURCE_LABELS: Record<string, string> = {
   reengagement_feedback: "💡 Customer Re-Engagement ('Why I Left') Response",
   retail_exit_intent: "🎯 Retail Store Price-List / Deal Lead",
 };
+
+// Alerts the storefront sends on its own while someone browses. They are meant
+// for customers, engineers and affiliates, never for our own admins/staff.
+const AUTOMATIC_BROWSE_SOURCES = new Set(["retail_browse_intent", "retail_cart_activity"]);
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -81,6 +85,12 @@ serve(async (req) => {
       // sales inbox, and every customer-supplied field is escaped before it is
       // placed in the HTML.
       const lead = body ?? {};
+      if (AUTOMATIC_BROWSE_SOURCES.has(clip(lead.source, 60)) && (await isInternalTeam(req, clip(lead.email, 255)))) {
+        console.log("Skipped automatic browse alert for an admin/staff account");
+        return new Response(JSON.stringify({ success: true, skipped: "internal_team" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const fullName = clip(lead.full_name, 120);
       const phone = clip(lead.phone, 40);
       const email = clip(lead.email, 255);

@@ -43,6 +43,48 @@ export async function requireServiceOrStaff(
   return null;
 }
 
+/**
+ * True when a storefront request comes from the team: the caller's session
+ * belongs to an admin/staff user, or `email` is an admin/staff account's email.
+ * Used to keep automatic shopper alerts (browsing /retail, cart activity) for
+ * real customers, engineers and affiliates only. Never throws; false on doubt.
+ */
+export async function isInternalTeam(req: Request, email?: string): Promise<boolean> {
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !anonKey || !serviceKey) return false;
+    const admin = createClient(supabaseUrl, serviceKey);
+    const userIds = new Set<string>();
+
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (token && token !== anonKey && token !== serviceKey) {
+      const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+      const { data: ures } = await userClient.auth.getUser();
+      if (ures?.user?.id) userIds.add(ures.user.id);
+    }
+
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    if (cleanEmail.includes("@")) {
+      const { data: profiles } = await admin.from("profiles").select("id").ilike("email", cleanEmail).limit(5);
+      for (const p of profiles ?? []) if (p?.id) userIds.add(p.id as string);
+    }
+
+    if (userIds.size === 0) return false;
+    const { data: roles } = await admin
+      .from("user_roles")
+      .select("user_id")
+      .in("user_id", [...userIds])
+      .in("role", ["admin", "staff"])
+      .limit(1);
+    return (roles?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Escapes text for safe interpolation into an HTML email body. */
 export const escapeHtml = (value: unknown): string =>
   String(value ?? "").replace(/[&<>"']/g, (c) =>

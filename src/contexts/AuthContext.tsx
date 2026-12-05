@@ -77,8 +77,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             email: prof.email || undefined,
             full_name: prof.full_name || undefined,
             phone: prof.phone || undefined,
-            // Admins browsing the shop must not trigger the sales-team browse alerts.
-            is_admin: loadedRoles.includes("admin"),
+            // Our team (admin or staff) browsing the shop must not trigger the sales-team browse alerts.
+            is_admin: loadedRoles.includes("admin") || loadedRoles.includes("staff"),
           },
           { is_signup: isFreshSignup }
         );
