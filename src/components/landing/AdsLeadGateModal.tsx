@@ -277,7 +277,7 @@ export const AdsLeadGateModal = ({
     .map((id) => QUICK_SERVICES.find((q) => q.id === id)?.label || id)
     .join(", ");
   const waMessage = [
-    "Hi Tioga Technologies, I saw your ad and would like a free quote & Black Friday prices.",
+    "Hi Tioga Technologies, I saw your ad and would like a free quote & flash sale prices.",
     selectedServiceLabels ? `Interested in: ${selectedServiceLabels}` : "",
     fullName.trim() ? `Name: ${fullName.trim()}` : "",
     location.trim() ? `Location: ${location.trim()}` : "",
@@ -331,7 +331,7 @@ export const AdsLeadGateModal = ({
               id="ads-gate-title"
               className="font-display text-lg sm:text-xl font-extrabold text-foreground leading-snug"
             >
-              Get Your Free Quote &amp; Black Friday Prices
+              Get Your Free Quote &amp; Flash Sale Prices
             </h2>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
               Drop your WhatsApp number below and a Tioga engineer will send matching package prices fast.
