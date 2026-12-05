@@ -64,7 +64,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         supabase.from("user_roles").select("role").eq("user_id", userId),
         supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       ]);
-      setRoles(rolesRes.data ? rolesRes.data.map((r: any) => r.role as AppRole) : []);
+      const loadedRoles = rolesRes.data ? rolesRes.data.map((r: any) => r.role as AppRole) : [];
+      setRoles(loadedRoles);
       if (profileRes.data) {
         const prof = profileRes.data as Profile;
         setProfile(prof);
@@ -76,6 +77,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             email: prof.email || undefined,
             full_name: prof.full_name || undefined,
             phone: prof.phone || undefined,
+            // Admins browsing the shop must not trigger the sales-team browse alerts.
+            is_admin: loadedRoles.includes("admin"),
           },
           { is_signup: isFreshSignup }
         );

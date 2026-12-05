@@ -18,6 +18,8 @@ export interface ShopperIdentity {
   full_name?: string;
   phone?: string;
   location?: string;
+  /** True when this browser's signed-in user is an admin (set from AuthContext roles). */
+  is_admin?: boolean;
 }
 
 export interface ShopperTrail {
@@ -93,6 +95,41 @@ function hasSentAlert(alertKey: string): boolean {
   }
 }
 
+/**
+ * The browse alerts below (retail visit, multi-product view, cart activity) are for
+ * real shoppers: customers, engineers and affiliates. An admin browsing the store
+ * must not email the sales team. Checks the flag remembered on this device (so an
+ * admin browsing signed-out is still skipped) and, failing that, the live session's
+ * role via `has_role`, so it works before AuthContext has finished loading roles.
+ */
+let adminCheck: { userId: string; result: Promise<boolean> } | null = null;
+
+export async function isAdminBrowsing(trail: ShopperTrail = getShopperTrail()): Promise<boolean> {
+  if (trail.identity?.is_admin) return true;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user?.id;
+    if (!userId) return false;
+    if (adminCheck?.userId !== userId) {
+      adminCheck = {
+        userId,
+        result: Promise.resolve(supabase.rpc("has_role", { _user_id: userId, _role: "admin" })).then(
+          ({ data: isAdmin }) => isAdmin === true,
+          () => false,
+        ),
+      };
+    }
+    return await adminCheck.result;
+  } catch {
+    return false;
+  }
+}
+
+/** Test hook: forget the cached role check. */
+export function resetAdminCheckForTests(): void {
+  adminCheck = null;
+}
+
 function markAlertSent(alertKey: string): void {
   if (typeof window === "undefined") return;
   try {
@@ -117,7 +154,8 @@ export async function identifyShopper(
   const trail = getShopperTrail();
   trail.identity = {
     ...trail.identity,
-    ...Object.fromEntries(Object.entries(identity).filter(([, v]) => Boolean(v))),
+    // Keep explicit booleans (is_admin: false must overwrite an earlier true on a shared device).
+    ...Object.fromEntries(Object.entries(identity).filter(([, v]) => typeof v === "boolean" || Boolean(v))),
   };
   if (opts.is_signup && !trail.signup_at) {
     trail.signup_at = new Date().toISOString();
@@ -214,7 +252,7 @@ export async function recordRetailBrowse(context?: {
   });
 
   // If the shopper is signed in or known, notify the sales team once per session when they browse /retail
-  if (trail.identity?.email && !hasSentAlert("known_retail_browse")) {
+  if (trail.identity?.email && !hasSentAlert("known_retail_browse") && !(await isAdminBrowsing(trail))) {
     markAlertSent("known_retail_browse");
     const viewedNames = trail.viewed_products.map((p) => p.name);
     try {
@@ -288,7 +326,10 @@ export async function recordProductViewIntent(product: {
   const count = trail.viewed_products.length;
 
   // Fire High-Intent Product Browse notification
-  if ((isKnown && count >= 2 && !hasSentAlert("known_multi_product")) || (!isKnown && count === 4 && !hasSentAlert("anon_high_intent"))) {
+  if (
+    ((isKnown && count >= 2 && !hasSentAlert("known_multi_product")) || (!isKnown && count === 4 && !hasSentAlert("anon_high_intent"))) &&
+    !(await isAdminBrowsing(trail))
+  ) {
     markAlertSent(isKnown ? "known_multi_product" : "anon_high_intent");
     const viewedList = trail.viewed_products.slice(0, 6).map((p) => `${p.name}${p.price ? ` (${p.price})` : ""}`);
     try {
@@ -323,7 +364,7 @@ export async function syncCartToShopperTrail(
   trail.cart_total_ngn = items.reduce((sum, i) => sum + (Number(i.numericPrice) || 0) * (i.quantity || 1), 0);
   saveShopperTrail(trail);
 
-  if (items.length > 0 && trail.identity?.email && !hasSentAlert("known_cart_active")) {
+  if (items.length > 0 && trail.identity?.email && !hasSentAlert("known_cart_active") && !(await isAdminBrowsing(trail))) {
     markAlertSent("known_cart_active");
     const cartSummary = items.map((i) => `${i.name} x${i.quantity}${i.price ? ` (${i.price})` : ""}`);
     try {
